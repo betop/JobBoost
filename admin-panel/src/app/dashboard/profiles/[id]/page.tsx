@@ -5,6 +5,7 @@ import { aiModelLabel } from "@/utils/aiModels";
 import { useQuery } from "@tanstack/react-query";
 import { profileService } from "@/services/profileService";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import ProfileTagBadge from "@/components/ProfileTagBadge";
 import Button from "@/components/Button";
 import { labelForCode } from "@/components/JobCategoryInput";
 import { ArrowLeft, Edit, Mail, Phone, MapPin, Linkedin, Github } from "lucide-react";
@@ -107,8 +108,9 @@ export default function ProfileViewPage() {
       </div>
 
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 space-y-6">
-        <div>
+        <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-2xl font-bold text-gray-900">{profile.full_name}</h2>
+          <ProfileTagBadge tag={profile.tag} className="text-sm" />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

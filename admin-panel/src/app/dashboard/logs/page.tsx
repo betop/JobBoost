@@ -10,7 +10,7 @@ import { toStartOfDayEST, toEndOfDayEST } from "@/services/logsService";
 import { downloadResumePDF } from "@/utils/pdfDownload";
 import { downloadResumeDocx } from "@/utils/docxDownload";
 import { userService } from "@/services/userService";
-import { profileService } from "@/services/profileService";
+import { profileService, profileDisplayName } from "@/services/profileService";
 import { useAuthStore } from "@/store/authStore";
 import { useUIStore } from "@/store/uiStore";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -1345,7 +1345,7 @@ export default function LogsPage() {
 
         <CheckboxDropdown
           label="Profile"
-          options={(profiles ?? []).map((p) => ({ value: p.id, label: p.full_name }))}
+          options={(profiles ?? []).map((p) => ({ value: p.id, label: profileDisplayName(p) }))}
           selected={filters.profile_id ?? []}
           disabled={logsLoading}
           onChange={(next) => {

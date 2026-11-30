@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { userService, type User, type UserType } from "@/services/userService";
-import { profileService } from "@/services/profileService";
+import { profileService, profileDisplayName } from "@/services/profileService";
 import { useAuthStore } from "@/store/authStore";
 import DataTable from "@/components/DataTable";
 import Button from "@/components/Button";
@@ -63,7 +63,7 @@ export default function UsersPage() {
 
   const profileNameMap = useMemo(() => {
     const map = new Map<string, string>();
-    allProfiles.forEach((p) => map.set(p.id, p.full_name));
+    allProfiles.forEach((p) => map.set(p.id, profileDisplayName(p)));
     return map;
   }, [allProfiles]);
 

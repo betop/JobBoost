@@ -120,7 +120,8 @@ export const helpSections: HelpSection[] = [
       "A profile is the professional identity a resume is generated for. This page lists profiles and lets you view, edit, duplicate, approve and delete them.",
     features: [
       { text: "Sortable, filterable table with name, email, category, location and created date. The category cell opens a popup with all categories of the profile." },
-      { text: "Row actions: View, Edit, Duplicate (creates a copy named \"Copy of ...\") and Delete." },
+      { text: "Row actions: View, Edit, Duplicate and Delete. Duplicate keeps the exact same full name (the name printed on resumes) and gives the copy the tag \"Copy\" (or \"<tag> copy\" if the original already has a tag)." },
+      { text: "Optional Tag per profile (up to 40 characters), shown as a small badge next to the name and in profile pickers as \"Name (tag)\". Use it to tell apart profiles with the same name. Tags are only for admins: they are never printed on resumes or sent to the AI. The tag is searchable from the table search box." },
       { text: "Approve or revoke approval of a profile. Only approved profiles can generate resumes.", superOnly: true },
       { text: "Extra columns for the owning admin and the billing admin.", superOnly: true },
       { text: "Admin Template Visibility panel: choose which resume templates admins are allowed to pick. At least one must stay visible.", superOnly: true },

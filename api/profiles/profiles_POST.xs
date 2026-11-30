@@ -7,6 +7,10 @@ query profiles verb=POST {
 
   input {
     text full_name?
+    text tag? filters=trim {
+      description = "Admin-only label (max 40 chars) to tell same-name profiles apart; never used in resumes"
+    }
+
     email email? filters=trim|lower
     text phone?
     text location?
@@ -169,6 +173,24 @@ query profiles verb=POST {
       }
     }
 
+    // Admin-only tag: trimmed by the input filter; empty -> null; max 40 chars
+    var $tag {
+      value = null
+    }
+
+    conditional {
+      if ($input.tag != null && $input.tag != "") {
+        precondition (($input.tag|strlen) <= 40) {
+          error_type = "inputerror"
+          error = "Tag must be 40 characters or fewer"
+        }
+
+        var.update $tag {
+          value = $input.tag
+        }
+      }
+    }
+
     // Validate the chosen model (unknown / retired -> Haiku 4.5)
     function.run "ai/resolve_model" {
       input = {ai_model: $input.ai_model}
@@ -178,6 +200,7 @@ query profiles verb=POST {
       data = {
         created_at            : now
         full_name             : $input.full_name
+        tag                   : $tag
         email                 : $input.email
         phone_number          : $input.phone
         location              : $input.location
@@ -354,6 +377,7 @@ query profiles verb=POST {
       value = {
         id             : $p.id
         full_name      : $p.full_name
+        tag            : $p.tag
         email          : $p.email
         phone          : $p.phone_number
         location       : $p.location

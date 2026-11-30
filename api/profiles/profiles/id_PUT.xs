@@ -7,6 +7,10 @@ query "profiles/{id}" verb=PUT {
   input {
     uuid id?
     text full_name?
+    text tag? filters=trim {
+      description = "Admin-only label (max 40 chars); omit to keep, send an empty string to clear"
+    }
+
     email email? filters=trim|lower
     text phone?
     text location?
@@ -110,6 +114,30 @@ query "profiles/{id}" verb=PUT {
       }
     }
   
+    // Admin-only tag: omitted = keep; "" = clear (null); otherwise trimmed (input filter), max 40 chars
+    conditional {
+      if ($input.tag != null) {
+        conditional {
+          if ($input.tag == "") {
+            var.update $payload.tag {
+              value = null
+            }
+          }
+
+          else {
+            precondition (($input.tag|strlen) <= 40) {
+              error_type = "inputerror"
+              error = "Tag must be 40 characters or fewer"
+            }
+
+            var.update $payload.tag {
+              value = $input.tag
+            }
+          }
+        }
+      }
+    }
+
     conditional {
       if ($input.email != null) {
         var.update $payload.email {
@@ -607,6 +635,7 @@ query "profiles/{id}" verb=PUT {
   response = {
     id             : $p.id
     full_name      : $p.full_name
+    tag            : $p.tag
     email          : $p.email
     phone          : $p.phone_number
     location       : $p.location

@@ -94,8 +94,25 @@ query "public/validate-token" verb=POST {
                   value = $final_profile_ids|push:$prof.id
                 }
               
+                // Display-only label for the extension picker: "name (tag)" when tagged. The extension selects by profile_ids; generation always reads full_name from the DB
+                var $prof_tag {
+                  value = $prof.tag|first_notnull:""|trim
+                }
+
+                var $prof_label {
+                  value = $prof.full_name|first_notnull:""
+                }
+
+                conditional {
+                  if ($prof_tag != "") {
+                    var.update $prof_label {
+                      value = $prof_label ~ " (" ~ $prof_tag ~ ")"
+                    }
+                  }
+                }
+
                 var.update $profile_names {
-                  value = $profile_names|push:$prof.full_name
+                  value = $profile_names|push:$prof_label
                 }
               
                 var.update $resume_templates {
@@ -165,8 +182,25 @@ query "public/validate-token" verb=POST {
                   value = $final_profile_ids|push:$pid
                 }
               
+                // Display-only label for the extension picker: "name (tag)" when tagged. The extension selects by profile_ids; generation always reads full_name from the DB
+                var $prof_tag {
+                  value = $prof.tag|first_notnull:""|trim
+                }
+
+                var $prof_label {
+                  value = $prof.full_name|first_notnull:""
+                }
+
+                conditional {
+                  if ($prof_tag != "") {
+                    var.update $prof_label {
+                      value = $prof_label ~ " (" ~ $prof_tag ~ ")"
+                    }
+                  }
+                }
+
                 var.update $profile_names {
-                  value = $profile_names|push:$prof.full_name
+                  value = $profile_names|push:$prof_label
                 }
               
                 var.update $resume_templates {

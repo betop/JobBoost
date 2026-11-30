@@ -187,6 +187,7 @@ query "profiles/{id}" verb=GET {
       value = {
         id                    : $p.id
         full_name             : $p.full_name
+        tag                   : $p.tag
         email                 : $p.email
         phone                 : $p.phone_number
         location              : $p.location
