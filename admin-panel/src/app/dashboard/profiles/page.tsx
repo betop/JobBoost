@@ -132,8 +132,17 @@ export default function ProfilesPage() {
         github: full.github,
         job_category: full.job_category,
         resume_template: full.resume_template,
+        // Child records are re-created for the copy: per-row keys (id) are dropped
         education: (full.education ?? []).map(({ id: _id, ...rest }) => rest),
         work_experience: (full.work_experience ?? []).map(({ id: _id, ...rest }) => rest),
+        certifications: (full.certifications ?? []).map(({ name, issuer, date, url }) => ({
+          name,
+          issuer,
+          date,
+          url,
+        })),
+        resume_sections: full.resume_sections ?? undefined,
+        spoken_languages: full.spoken_languages ?? undefined,
         include_key_projects: full.include_key_projects,
         include_certifications: full.include_certifications,
         include_achievements: full.include_achievements,
