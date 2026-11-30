@@ -5,6 +5,10 @@ table profile {
     uuid id
     timestamp created_at?=now
     text full_name?
+    text tag? {
+      description = "Admin-only free-text label (max 40 chars) to tell profiles with the same full_name apart; never sent to the AI or printed on resumes"
+    }
+
     email email?
     text phone_number?
     text location?

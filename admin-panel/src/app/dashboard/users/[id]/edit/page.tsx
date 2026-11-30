@@ -7,7 +7,7 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { userService, type UserType } from "@/services/userService";
-import { profileService } from "@/services/profileService";
+import { profileService, profileDisplayName } from "@/services/profileService";
 import { useAuthStore } from "@/store/authStore";
 import { useUIStore } from "@/store/uiStore";
 import Input from "@/components/Input";
@@ -217,7 +217,7 @@ export default function EditUserPage() {
                         );
                       }}
                     />
-                    <span className="text-sm text-gray-800">{p.full_name}</span>
+                    <span className="text-sm text-gray-800">{profileDisplayName(p)}</span>
                     {p.email && (
                       <span className="text-xs text-gray-400">{p.email}</span>
                     )}

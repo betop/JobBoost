@@ -12,6 +12,8 @@ export interface Certification {
 export interface Profile {
   id: string;
   full_name: string;
+  /** Admin-only label to tell profiles with the same name apart; never sent to the AI */
+  tag?: string | null;
   email: string;
   phone?: string;
   location?: string;
@@ -70,6 +72,8 @@ export interface WorkExperience {
 
 export interface CreateProfileInput {
   full_name: string;
+  /** Admin-only label (max 40 chars); send "" to clear on update */
+  tag?: string;
   email: string;
   phone?: string;
   location?: string;
@@ -94,6 +98,16 @@ export interface CreateProfileInput {
   clear_certifications?: boolean;
   default_compensation?: string;
   billing_admin_id?: string;
+}
+
+/** Max length of the admin-only profile tag (enforced by the API too) */
+export const PROFILE_TAG_MAX_LENGTH = 40;
+
+/** "Name (tag)" when the profile has a tag, otherwise just the name */
+export function profileDisplayName(p: { full_name?: string | null; tag?: string | null }): string {
+  const name = p.full_name || "";
+  const tag = (p.tag || "").trim();
+  return tag ? `${name} (${tag})` : name;
 }
 
 export const profileService = {

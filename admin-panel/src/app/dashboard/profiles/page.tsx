@@ -3,7 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AI_MODELS, aiModelLabel } from "@/utils/aiModels";
 import { useRouter } from "next/navigation";
-import { profileService, type Profile } from "@/services/profileService";
+import { profileService, PROFILE_TAG_MAX_LENGTH, type Profile } from "@/services/profileService";
 import { userService, type User } from "@/services/userService";
 import { templateVisibilityService } from "@/services/templateVisibilityService";
 import DataTable from "@/components/DataTable";
@@ -12,6 +12,7 @@ import { Edit, Trash2, Eye, Plus, Tags, X, CheckCircle, XCircle, Copy } from "lu
 import { formatDate } from "@/utils/dateUtils";
 import { useState, useMemo, useCallback } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import ProfileTagBadge from "@/components/ProfileTagBadge";
 import { useUIStore } from "@/store/uiStore";
 import { useAuthStore } from "@/store/authStore";
 import { labelForCode } from "@/components/JobCategoryInput";
@@ -118,8 +119,12 @@ export default function ProfilesPage() {
   const duplicateMutation = useMutation({
     mutationFn: async (id: string) => {
       const full = await profileService.getById(id);
+      // The copy keeps the exact person name (printed on resumes); the admin-only tag tells them apart
+      const originalTag = (full.tag || "").trim();
+      const copyTag = (originalTag ? `${originalTag} copy` : "Copy").slice(0, PROFILE_TAG_MAX_LENGTH);
       return profileService.create({
-        full_name: `Copy of ${full.full_name}`,
+        full_name: full.full_name,
+        tag: copyTag,
         email: full.email,
         phone: full.phone,
         location: full.location,
@@ -179,7 +184,17 @@ export default function ProfilesPage() {
   }, [templateVisibility, ALL_TEMPLATE_IDS]);
 
   const columns = useMemo(() => [
-    { key: "full_name", label: "Full Name", sortable: true },
+    {
+      key: "full_name",
+      label: "Full Name",
+      sortable: true,
+      render: (value: string, row: Profile) => (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          <span>{value}</span>
+          <ProfileTagBadge tag={row.tag} />
+        </span>
+      ),
+    },
     { key: "email", label: "Email", sortable: true },
     {
       key: "job_category",

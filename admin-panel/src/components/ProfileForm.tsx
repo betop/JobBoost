@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useForm, useFieldArray, Controller, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { type Profile, type CreateProfileInput } from "@/services/profileService";
+import { type Profile, type CreateProfileInput, PROFILE_TAG_MAX_LENGTH } from "@/services/profileService";
 import { templateVisibilityService } from "@/services/templateVisibilityService";
 import { useAuthStore } from "@/store/authStore";
 import { useUIStore } from "@/store/uiStore";
@@ -65,6 +65,7 @@ const workExperienceSchema = z.object({
 
 const profileSchema = z.object({
   full_name: z.string().min(1, "Full name is required"),
+  tag: z.string().trim().max(PROFILE_TAG_MAX_LENGTH, `Tag must be ${PROFILE_TAG_MAX_LENGTH} characters or fewer`).optional().default(""),
   email: z.string().email("Invalid email address"),
   phone: z.string().optional(),
   location: z.string().optional(),
@@ -112,6 +113,7 @@ function defaultValuesFor(profile?: Profile): ProfileFormData {
   if (!profile) {
     return {
       full_name: "",
+      tag: "",
       email: "",
       phone: "",
       location: "",
@@ -136,6 +138,7 @@ function defaultValuesFor(profile?: Profile): ProfileFormData {
   }
   return {
     full_name: profile.full_name ?? "",
+    tag: profile.tag ?? "",
     email: profile.email ?? "",
     phone: profile.phone ?? "",
     location: profile.location ?? "",
@@ -246,6 +249,8 @@ export default function ProfileForm({ mode, profile, submitting, onSubmit, onCan
       ...data,
       resume_sections: resumeSections,
       spoken_languages: (data.spoken_languages ?? "").trim(),
+      // Admin-only tag; "" clears it on update
+      tag: (data.tag ?? "").trim(),
       // Legacy flags kept in sync with the section checkboxes (the legacy generation API reads them)
       include_certifications: resumeSections.certifications,
       include_key_projects: resumeSections.portfolio_projects,
@@ -313,6 +318,14 @@ export default function ProfileForm({ mode, profile, submitting, onSubmit, onCan
           <h2 className="text-xl font-semibold text-gray-900 mb-4">Basic Information</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input label="Full Name" error={errors.full_name?.message} {...register("full_name")} required />
+            <Input
+              label="Tag"
+              placeholder="e.g. Backend, Copy"
+              maxLength={PROFILE_TAG_MAX_LENGTH}
+              helperText="Optional. Only visible to admins; helps tell profiles with the same name apart. Never printed on resumes."
+              error={errors.tag?.message}
+              {...register("tag")}
+            />
             <Input label="Email" type="email" error={errors.email?.message} {...register("email")} required />
             <Input label="Phone" type="tel" error={errors.phone?.message} {...register("phone")} />
             <Input label="Location" error={errors.location?.message} {...register("location")} />
