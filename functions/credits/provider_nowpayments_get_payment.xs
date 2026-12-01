@@ -44,6 +44,7 @@ function "credits/provider_nowpayments_get_payment" {
     actually_paid    : $api_result.response.result.actually_paid
     outcome_currency : $api_result.response.result.outcome_currency
     outcome_amount   : $api_result.response.result.outcome_amount
+    actually_paid_at_fiat: $api_result.response.result|get:"actually_paid_at_fiat"
     parent_payment_id: $api_result.response.result|get:"parent_payment_id"
   }
 

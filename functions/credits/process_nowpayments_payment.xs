@@ -24,7 +24,8 @@
 // A waiting/confirming cross-currency child is "topup_waiting"; any other is
 // "repeated_deposit_skipped". Any other repeated deposit is "repeated_deposit_skipped"
 // (never auto-credited, manual review).
-// Never throws: errors are returned as outcome "error" with error_detail {stage, err}.
+// Never throws: errors are returned as outcome "error" with error_detail
+// {stage, err, code, message, name, result}. Top-up stages: topup_vars, topup_dedupe, topup_record.
 // error_detail is null on every non-error path.
 // After a deposit is credited it auto-withdraws to the owner's wallet via
 // credits/provider_nowpayments_payout (best effort, failures only recorded under
@@ -384,7 +385,7 @@ function "credits/process_nowpayments_payment" {
 
           elseif ($has_parent) {
             var.update $stage {
-              value = "topup_checks"
+              value = "topup_vars"
             }
 
             var $deposit_open {
@@ -395,16 +396,17 @@ function "credits/process_nowpayments_payment" {
               value = $pay_currency_normalized != "" && $pay_currency_normalized == $deposit_currency_normalized
             }
 
-            var $funds_statuses {
-              value = ["finished", "confirmed", "sending", "partially_paid"]
+            // Explicit comparisons instead of the in filter (argument order is ambiguous)
+            var $status_has_funds {
+              value = $payment_status_normalized == "finished" || $payment_status_normalized == "confirmed" || $payment_status_normalized == "sending" || $payment_status_normalized == "partially_paid"
             }
 
-            var $waiting_statuses {
-              value = ["waiting", "confirming"]
+            var $status_waiting {
+              value = $payment_status_normalized == "waiting" || $payment_status_normalized == "confirming"
             }
 
             var $funds_received {
-              value = $actually_paid > 0 && ($payment_status_normalized|in:$funds_statuses)
+              value = $actually_paid > 0 && $status_has_funds
             }
 
             // Cross-currency child: judged by its fiat value, not by crypto amounts
@@ -412,12 +414,17 @@ function "credits/process_nowpayments_payment" {
               value = $pay_currency_normalized != "" && $pay_currency_normalized != $deposit_currency_normalized
             }
 
+            // get (not dot access): the key can be missing and dot access on a missing key throws
+            var $child_paid_fiat_raw {
+              value = $payment|get:"actually_paid_at_fiat":null
+            }
+
             var $child_paid_fiat {
-              value = $payment.actually_paid_at_fiat|first_notnull:0|to_decimal
+              value = $child_paid_fiat_raw|first_notnull:0|to_decimal
             }
 
             var $child_price_currency {
-              value = ($payment.price_currency|to_text|first_notnull:"")|to_lower
+              value = (($payment|get:"price_currency":"")|to_text|first_notnull:"")|to_lower
             }
 
             var $fiat_threshold {
@@ -441,8 +448,8 @@ function "credits/process_nowpayments_payment" {
                     |set:"actually_paid":$actually_paid
                     |set:"actually_paid_at_fiat":$child_paid_fiat
                     |set:"payment_status":$payment.payment_status
-                    |set:"outcome_currency":$payment.outcome_currency
-                    |set:"outcome_amount":$payment.outcome_amount
+                    |set:"outcome_currency":($payment|get:"outcome_currency":null)
+                    |set:"outcome_amount":($payment|get:"outcome_amount":null)
                     |set:"checked_at":$cross_checked_at
                 }
 
@@ -478,7 +485,7 @@ function "credits/process_nowpayments_payment" {
                 }
               }
 
-              elseif ($deposit_open && $cross_currency && ($payment_status_normalized|in:$waiting_statuses)) {
+              elseif ($deposit_open && $cross_currency && $status_waiting) {
                 var.update $outcome {
                   value = "topup_waiting"
                 }
@@ -493,7 +500,7 @@ function "credits/process_nowpayments_payment" {
 
               elseif (!$funds_received) {
                 conditional {
-                  if ($payment_status_normalized|in:$waiting_statuses) {
+                  if ($status_waiting) {
                     var.update $outcome {
                       value = "topup_waiting"
                     }
@@ -508,6 +515,10 @@ function "credits/process_nowpayments_payment" {
               }
 
               else {
+                var.update $stage {
+                  value = "topup_dedupe"
+                }
+
                 // Re-read: webhook and reconcile may process the same top-up concurrently
                 db.get crypto_deposit {
                   field_name = "id"
@@ -526,8 +537,25 @@ function "credits/process_nowpayments_payment" {
                   value = $fresh_topups_raw|first_notnull:[]
                 }
 
-                var $counted_ids {
-                  value = $fresh_topups|map:($$.payment_id|to_text)
+                // Already counted? Plain loop + flag (no map/in on possibly odd entries)
+                var $already_counted {
+                  value = false
+                }
+
+                foreach ($fresh_topups) {
+                  each as $counted_topup {
+                    var $counted_id {
+                      value = (($counted_topup|get:"payment_id":"")|to_text|first_notnull:"")|trim
+                    }
+
+                    conditional {
+                      if ($counted_id != "" && $counted_id == $own_payment_id) {
+                        var.update $already_counted {
+                          value = true
+                        }
+                      }
+                    }
+                  }
                 }
 
                 conditional {
@@ -537,13 +565,17 @@ function "credits/process_nowpayments_payment" {
                     }
                   }
 
-                  elseif ($own_payment_id|in:$counted_ids) {
+                  elseif ($already_counted) {
                     var.update $outcome {
                       value = "topup_already_counted"
                     }
                   }
 
                   else {
+                    var.update $stage {
+                      value = "topup_record"
+                    }
+
                     var $fresh_received {
                       value = $topup_fresh.crypto_received|first_notnull:0|to_decimal
                     }
@@ -559,11 +591,7 @@ function "credits/process_nowpayments_payment" {
                     }
 
                     var $new_topups {
-                      value = $fresh_topups
-                    }
-
-                    array.push $new_topups {
-                      value = $topup_entry
+                      value = $fresh_topups|push:$topup_entry
                     }
 
                     var $topup_checked_at {
@@ -574,7 +602,7 @@ function "credits/process_nowpayments_payment" {
                       value = $fresh_raw
                         |set:"topups":$new_topups
                         |set:"last_topup_payment_id":$own_payment_id
-                        |set:"last_topup_status":$payment.payment_status
+                        |set:"last_topup_status":$payment_status_normalized
                         |set:"checked_at":$topup_checked_at
                     }
 
@@ -924,7 +952,14 @@ function "credits/process_nowpayments_payment" {
         }
 
         var.update $error_detail {
-          value = {stage: $stage, err: $error}
+          value = {
+            stage  : $stage
+            err    : $error
+            code   : $error.code
+            message: $error.message
+            name   : $error.name
+            result : $error.result
+          }
         }
 
         var.update $outcome {
