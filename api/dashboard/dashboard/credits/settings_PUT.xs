@@ -69,7 +69,7 @@ query "dashboard/credits/settings" verb=PUT {
 
         foreach ($model_keys) {
           each as $mk {
-            precondition ($allowed_models|in:$mk) {
+            precondition ($mk|in:$allowed_models) {
               error_type = "badrequest"
               error = "Unknown model in model_rates: " ~ $mk
             }

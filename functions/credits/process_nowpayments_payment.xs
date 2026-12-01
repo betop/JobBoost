@@ -404,7 +404,7 @@ function "credits/process_nowpayments_payment" {
             }
 
             var $funds_received {
-              value = $actually_paid > 0 && ($funds_statuses|in:$payment_status_normalized)
+              value = $actually_paid > 0 && ($payment_status_normalized|in:$funds_statuses)
             }
 
             // Cross-currency child: judged by its fiat value, not by crypto amounts
@@ -478,7 +478,7 @@ function "credits/process_nowpayments_payment" {
                 }
               }
 
-              elseif ($deposit_open && $cross_currency && ($waiting_statuses|in:$payment_status_normalized)) {
+              elseif ($deposit_open && $cross_currency && ($payment_status_normalized|in:$waiting_statuses)) {
                 var.update $outcome {
                   value = "topup_waiting"
                 }
@@ -493,7 +493,7 @@ function "credits/process_nowpayments_payment" {
 
               elseif (!$funds_received) {
                 conditional {
-                  if ($waiting_statuses|in:$payment_status_normalized) {
+                  if ($payment_status_normalized|in:$waiting_statuses) {
                     var.update $outcome {
                       value = "topup_waiting"
                     }
@@ -537,7 +537,7 @@ function "credits/process_nowpayments_payment" {
                     }
                   }
 
-                  elseif ($counted_ids|in:$own_payment_id) {
+                  elseif ($own_payment_id|in:$counted_ids) {
                     var.update $outcome {
                       value = "topup_already_counted"
                     }
