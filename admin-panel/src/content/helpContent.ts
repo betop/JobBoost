@@ -482,6 +482,16 @@ export const faqItems: FaqItem[] = [
     a: "This is a normal warning for zip files that contain scripts from a site Chrome has not seen much. Open chrome://downloads (or click the download icon), click the three dots next to the file and choose Keep. On newer Chrome, expand the warning and choose Keep anyway or Keep dangerous file. Then unzip the file, open chrome://extensions, turn on Developer mode and click Load unpacked. On Windows, if the extracted files are blocked, right-click the zip, choose Properties, tick Unblock and unzip again. The extension is installed unpacked in Developer mode, which is why it comes as a zip file.",
   },
   {
+    id: "faq-forgot-password",
+    q: "I forgot my password. How do I reset it?",
+    a: "On the sign-in page click \"Forgot password?\", enter your account email and open the link we send you. The link expires in 1 hour and works once. If no email arrives, check your spam folder; you can request up to 3 links per hour. Bidders sign in with a key, not a password, so this is for admin accounts.",
+  },
+  {
+    id: "faq-confirm-email",
+    q: "Sign-in says \"Please confirm your email address\".",
+    a: "New accounts created on the register page must confirm their email before signing in. Open the link in the confirmation email (valid for 24 hours). If it expired or never arrived, click \"Resend confirmation email\" on the sign-in page. Accounts created by an admin on the Users page do not need this step.",
+  },
+  {
     id: "faq-not-approved",
     q: "Why do I see \"Profile is not approved\"?",
     a: "This only applies to old profiles that are still pending, because new profiles are approved automatically when created. Ask a super admin to approve the profile on the Profiles page.",

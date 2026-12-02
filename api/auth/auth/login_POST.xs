@@ -35,6 +35,22 @@ query "auth/login" verb=POST {
       error_type = "accessdenied"
       error = "Invalid email or password"
     }
+
+    // Self-registered accounts must confirm their email first. Only an explicit false blocks;
+    // null (existing and admin-created users) counts as verified. Checked after the password so it
+    // does not reveal whether an account exists. The UI matches the EMAIL_NOT_VERIFIED prefix.
+    var $verified_flag {
+      value = $user|get:"email_verified":null
+    }
+
+    var $is_unverified {
+      value = ($verified_flag|is_bool) && $verified_flag == false
+    }
+
+    precondition ($is_unverified == false) {
+      error_type = "accessdenied"
+      error = "EMAIL_NOT_VERIFIED: Please confirm your email address. Check your inbox or request a new link."
+    }
   
     security.create_auth_token {
       table = "users"

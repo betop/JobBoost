@@ -1,4 +1,6 @@
 // Admin registration — creates a new admin account, approved automatically (no super admin approval needed)
+// The account starts with email_verified=false and a confirmation link is emailed; login is blocked until confirmed.
+// A failed email send does not undo the account (the user can request a new link from the login page).
 query "auth/register" verb=POST {
   api_group = "auth"
 
@@ -59,12 +61,39 @@ query "auth/register" verb=POST {
         created_by         : $new_user_id
         assigned_bidder_ids: []
         free_generations_remaining: $free_allowance
+        email_verified     : false
       }
     } as $admin
+
+    var $stage {
+      value = "send_verification"
+    }
+
+    try_catch {
+      try {
+        function.run "auth/send_email_token" {
+          input = {user_id: $new_user_id, email: $input.email, purpose: "email_verify"}
+        } as $send_result
+
+        var.update $stage {
+          value = "sent"
+        }
+
+        debug.log {
+          value = {stage: "register_verification", outcome: $send_result|get:"outcome":"unknown"}
+        }
+      }
+
+      catch {
+        debug.log {
+          value = {stage: $stage, err: "register verification email failed"}
+        }
+      }
+    }
   }
 
   response = {
-    message: "Your account has been created. You can now sign in."
+    message: "Account created. Check your email to confirm your address before signing in."
   }
 
   guid = "lC3n2mnzcP7i4ITC8NgP0Gy9wvM"

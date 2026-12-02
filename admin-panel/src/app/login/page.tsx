@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { authService } from "@/services/authService";
+import { authService, EMAIL_NOT_VERIFIED_PREFIX } from "@/services/authService";
 import { useAuthStore } from "@/store/authStore";
 import Input from "@/components/Input";
 import Button from "@/components/Button";
@@ -32,6 +32,10 @@ function LoginForm() {
   const setAdmin = useAuthStore((state) => state.setAdmin);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Set when login fails because the email is not confirmed yet (enables the resend button)
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
 
   const {
     register,
@@ -41,9 +45,24 @@ function LoginForm() {
     resolver: zodResolver(loginSchema),
   });
 
+  const onResend = async () => {
+    if (!unverifiedEmail) return;
+    setResending(true);
+    try {
+      const res = await authService.resendVerification(unverifiedEmail);
+      setResendMessage(res?.message || "If an account needs confirmation, a new link has been sent");
+    } catch {
+      setResendMessage("Could not send a new link. Please try again in a few minutes.");
+    } finally {
+      setResending(false);
+    }
+  };
+
   const onSubmit = async (data: LoginFormData) => {
     setLoading(true);
     setErrorMessage(null);
+    setUnverifiedEmail(null);
+    setResendMessage(null);
     try {
       const response = await authService.login(data);
       authService.setToken(response.token);
@@ -56,7 +75,12 @@ function LoginForm() {
         error?.response?.data?.error ||
         error?.message ||
         "Login failed";
-      setErrorMessage(message);
+      if (typeof message === "string" && message.startsWith(EMAIL_NOT_VERIFIED_PREFIX)) {
+        setUnverifiedEmail(data.email);
+        setErrorMessage(message.replace(/^EMAIL_NOT_VERIFIED:\s*/, ""));
+      } else {
+        setErrorMessage(message);
+      }
     } finally {
       setLoading(false);
     }
@@ -79,7 +103,26 @@ function LoginForm() {
                 <svg className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
                 </svg>
-                <p className="text-sm text-red-700">{errorMessage}</p>
+                <div className="flex-1">
+                  <p className="text-sm text-red-700">{errorMessage}</p>
+                  {unverifiedEmail && (
+                    <div className="mt-3">
+                      {resendMessage ? (
+                        <p className="text-sm text-gray-700">{resendMessage}</p>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          loading={resending}
+                          onClick={onResend}
+                        >
+                          Resend confirmation email
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -98,6 +141,12 @@ function LoginForm() {
               error={errors.password?.message}
               {...register("password")}
             />
+
+            <div className="-mt-3 text-right">
+              <Link href="/forgot-password" className="text-sm text-primary-600 hover:underline font-medium">
+                Forgot password?
+              </Link>
+            </div>
 
             <Button
               type="submit"

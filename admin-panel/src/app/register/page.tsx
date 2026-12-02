@@ -67,9 +67,13 @@ export default function RegisterPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
               </svg>
             </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Account Created</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Check your email</h2>
             <p className="text-gray-600 mb-6">
-              Your account is ready. You can sign in now.
+              Account created. Check your email to confirm your address before signing in.
+            </p>
+            <p className="text-sm text-gray-500 mb-6">
+              No email after a few minutes? Check your spam folder, or try to sign in and click
+              &quot;Resend confirmation email&quot;.
             </p>
             <Link
               href="/login"
