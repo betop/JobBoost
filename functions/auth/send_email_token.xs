@@ -1,4 +1,5 @@
 // Issues a one-time email token (password reset or email confirmation) and emails the link via Resend.
+// The email is sent as HTML (with a plain-text fallback) through the Resend REST API (POST /emails).
 // Used by auth/forgot-password, auth/register and auth/resend-verification.
 //
 // - Rate limit: at most 3 tokens per user and purpose per rolling hour; beyond that nothing is created or sent.
@@ -42,10 +43,59 @@ function "auth/send_email_token" {
       value = "Reset your SwiftCV password"
     }
 
+    // HTML email copy (defaults are for password_reset)
+    var $preheader {
+      value = "Use this link to reset your SwiftCV password. It expires in 1 hour."
+    }
+
+    var $heading {
+      value = "Reset your password"
+    }
+
+    var $intro {
+      value = "We received a request to reset the password for your SwiftCV account. Click the button below to choose a new password."
+    }
+
+    var $button_label {
+      value = "Reset password"
+    }
+
+    var $expiry_note {
+      value = "This link expires in 1 hour and can only be used once."
+    }
+
+    var $security_note {
+      value = "If you didn't request a password reset, you can safely ignore this email — your password won't change."
+    }
+
     conditional {
       if ($input.purpose == "email_verify") {
         var.update $ttl_secs {
           value = 86400
+        }
+
+        var.update $preheader {
+          value = "Confirm your email address to finish setting up your SwiftCV account."
+        }
+
+        var.update $heading {
+          value = "Confirm your email address"
+        }
+
+        var.update $intro {
+          value = "Thanks for creating a SwiftCV account! Please confirm your email address by clicking the button below. You can sign in once your email is confirmed."
+        }
+
+        var.update $button_label {
+          value = "Confirm email"
+        }
+
+        var.update $expiry_note {
+          value = "This link expires in 24 hours."
+        }
+
+        var.update $security_note {
+          value = "If you didn't create a SwiftCV account, you can ignore this email."
         }
 
         var.update $link_path {
@@ -172,6 +222,59 @@ function "auth/send_email_token" {
           }
         }
 
+        // Shared HTML template, built in parts for readability
+        var $font {
+          value = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
+        }
+
+        var $html_head {
+          value = "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0'><title>" ~ $subject ~ "</title></head>" ~ "<body style='margin:0;padding:0;background-color:#f4f6fb;'>" ~ "<span style='display:none;font-size:1px;color:#f4f6fb;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;'>" ~ $preheader ~ "</span>"
+        }
+
+        var $html_wrap_open {
+          value = "<table role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0' style='background-color:#f4f6fb;'><tr><td align='center' style='padding:32px 16px;'>" ~ "<table role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0' style='max-width:600px;width:100%;'>"
+        }
+
+        var $html_card_open {
+          value = "<tr><td style='background-color:#ffffff;border:1px solid #e5e9f2;border-radius:8px;padding:32px 40px;" ~ $font ~ "'>"
+        }
+
+        var $html_wordmark {
+          value = "<div style='" ~ $font ~ "font-size:22px;font-weight:bold;color:#1565c0;margin:0 0 28px 0;'>SwiftCV</div>"
+        }
+
+        var $html_heading {
+          value = "<h1 style='" ~ $font ~ "font-size:22px;line-height:30px;font-weight:bold;color:#1a1a1a;margin:0 0 16px 0;'>" ~ $heading ~ "</h1>" ~ "<p style='" ~ $font ~ "font-size:16px;line-height:24px;color:#424242;margin:0 0 28px 0;'>" ~ $intro ~ "</p>"
+        }
+
+        var $html_button {
+          value = "<table role='presentation' cellpadding='0' cellspacing='0' border='0' style='margin:0 0 24px 0;'><tr>" ~ "<td align='center' bgcolor='#1565c0' style='background-color:#1565c0;border-radius:6px;'>" ~ "<a href='" ~ $link ~ "' target='_blank' style='display:inline-block;padding:14px 28px;" ~ $font ~ "font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:6px;'>" ~ $button_label ~ "</a>" ~ "</td></tr></table>"
+        }
+
+        var $html_link_fallback {
+          value = "<p style='" ~ $font ~ "font-size:13px;line-height:20px;color:#757575;margin:0 0 16px 0;'>" ~ $expiry_note ~ "</p>" ~ "<p style='" ~ $font ~ "font-size:13px;line-height:20px;color:#757575;margin:0 0 6px 0;'>Button not working? Copy and paste this link into your browser:</p>" ~ "<p style='" ~ $font ~ "font-size:13px;line-height:20px;color:#1565c0;margin:0 0 24px 0;word-break:break-all;'>" ~ $link ~ "</p>"
+        }
+
+        var $html_security {
+          value = "<table role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0'><tr><td style='border-top:1px solid #e5e9f2;font-size:0;line-height:0;height:1px;'>&nbsp;</td></tr></table>" ~ "<p style='" ~ $font ~ "font-size:13px;line-height:20px;color:#757575;margin:20px 0 0 0;'>" ~ $security_note ~ "</p>"
+        }
+
+        var $html_card_close {
+          value = "</td></tr>"
+        }
+
+        var $html_footer {
+          value = "<tr><td align='center' style='padding:20px 16px 0 16px;" ~ $font ~ "font-size:12px;line-height:18px;color:#9e9e9e;'>&copy; SwiftCV &middot; This is an automated message, please don't reply.</td></tr>"
+        }
+
+        var $html_wrap_close {
+          value = "</table></td></tr></table></body></html>"
+        }
+
+        var $html {
+          value = $html_head ~ $html_wrap_open ~ $html_card_open ~ $html_wordmark ~ $html_heading ~ $html_button ~ $html_link_fallback ~ $html_security ~ $html_card_close ~ $html_footer ~ $html_wrap_close
+        }
+
         var $api_key {
           value = $env.RESEND_API_KEY|first_notnull:""
         }
@@ -198,17 +301,65 @@ function "auth/send_email_token" {
 
             try_catch {
               try {
-                util.send_email {
-                  service_provider = "resend"
-                  api_key = $api_key
-                  to = $input.email
-                  from = $from_address
-                  subject = $subject
-                  message = $body
-                } as $_send_result
+                api.request {
+                  url = "https://api.resend.com/emails"
+                  method = "POST"
+                  params = {
+                    from   : $from_address
+                    to     : [$input.email]
+                    subject: $subject
+                    html   : $html
+                    text   : $body
+                  }
 
-                var.update $outcome {
-                  value = "sent"
+                  headers = [
+                    "Authorization: Bearer " ~ $api_key
+                    "Content-Type: application/json"
+                  ]
+
+                  timeout = 20
+                } as $send_result
+
+                var $send_status {
+                  value = $send_result|get:"response.status":0
+                }
+
+                conditional {
+                  if ($send_status == 200 || $send_status == 201) {
+                    var.update $outcome {
+                      value = "sent"
+                    }
+                  }
+
+                  else {
+                    var.update $outcome {
+                      value = "send_failed"
+                    }
+
+                    var $send_body {
+                      value = $send_result|get:"response.result":null
+                    }
+
+                    var $send_error {
+                      value = "unknown error"
+                    }
+
+                    conditional {
+                      if (($send_body|is_object) == true) {
+                        var $error_name {
+                          value = $send_body|get:"name":"unknown error"
+                        }
+
+                        var.update $send_error {
+                          value = $send_body|get:"message":$error_name
+                        }
+                      }
+                    }
+
+                    debug.log {
+                      value = {stage: "send_failed", purpose: $input.purpose, user_id: $input.user_id, status: $send_status, error: $send_error}
+                    }
+                  }
                 }
               }
 
@@ -229,4 +380,5 @@ function "auth/send_email_token" {
   }
 
   response = {outcome: $outcome, stage: $stage}
+  guid = "4-qb8JodxzicpM3DKgcaWgS40Hw"
 }
