@@ -7,7 +7,11 @@ import {
   BULLET_COUNT_FIELDS,
   BULLET_MIN,
   BULLET_MAX,
+  ITEM_COUNT_BY_SECTION,
+  ITEM_COUNT_MAX,
   type BulletCountKey,
+  type ItemCountField,
+  type ItemCounts,
   type ResumeSectionKey,
   type ResumeSections,
 } from "@/utils/resumeSections";
@@ -24,6 +28,31 @@ interface Props {
   onReset: () => void;
   includeAchievements: boolean;
   onIncludeAchievements: (value: boolean) => void;
+  /** Exact item counts for key projects / certifications / leadership (0 = Auto) */
+  itemCounts: ItemCounts;
+  onItemCount: (field: ItemCountField, value: number) => void;
+}
+
+const ITEM_COUNT_OPTIONS = Array.from({ length: ITEM_COUNT_MAX + 1 }, (_, n) => ({ value: n, label: n === 0 ? "Auto" : String(n) }));
+
+function ItemCountSelect({ value, onChange, label, disabled }: { value: number; onChange: (v: number) => void; label: string; disabled?: boolean }) {
+  return (
+    <label className={cn("flex shrink-0 items-center gap-1.5 text-xs text-gray-500", disabled && "opacity-50")}>
+      Items
+      <select
+        value={value}
+        disabled={disabled}
+        aria-label={`Number of ${label} items`}
+        title={disabled ? "Turn the section on to set a count" : "Auto lets the AI decide how many to include"}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="rounded-md border border-gray-300 bg-white py-1 pl-2 pr-7 text-sm text-gray-900 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:bg-gray-100"
+      >
+        {ITEM_COUNT_OPTIONS.map((o) => (
+          <option key={o.value} value={o.value}>{o.label}</option>
+        ))}
+      </select>
+    </label>
+  );
 }
 
 function RecommendedPill() {
@@ -69,7 +98,16 @@ function Stepper({ value, onChange, label, disabled }: { value: number; onChange
   );
 }
 
-export default function ResumeSectionsEditor({ sections, onToggle, onBulletCount, onReset, includeAchievements, onIncludeAchievements }: Props) {
+export default function ResumeSectionsEditor({
+  sections,
+  onToggle,
+  onBulletCount,
+  onReset,
+  includeAchievements,
+  onIncludeAchievements,
+  itemCounts,
+  onItemCount,
+}: Props) {
   return (
     <div>
       <div className="mb-3 flex items-start justify-between gap-4">
@@ -91,6 +129,7 @@ export default function ResumeSectionsEditor({ sections, onToggle, onBulletCount
         {RESUME_SECTION_GROUPS.map((group) => {
           const on = group.key ? !!sections[group.key] : true;
           const shownItems = group.items.filter((i) => sections[i.key]).length;
+          const countField = group.key ? ITEM_COUNT_BY_SECTION[group.key] : undefined;
           return (
             <section key={group.label} className={cn("px-4 py-3.5", !on && "bg-gray-50")}>
               <div className="flex items-start justify-between gap-4">
@@ -103,8 +142,23 @@ export default function ResumeSectionsEditor({ sections, onToggle, onBulletCount
                     )}
                   </div>
                   {group.description && <p className="mt-0.5 text-xs text-gray-500">{group.description}</p>}
+                  {countField === "certifications_count" && (
+                    <p className="mt-0.5 text-xs text-gray-400">
+                      Item count applies only to AI-generated certifications; manual certifications are always used as entered.
+                    </p>
+                  )}
                 </div>
-                {group.key && <Switch checked={on} onChange={(v) => onToggle(group.key as ResumeSectionKey, v)} label={group.label} />}
+                <div className="flex shrink-0 items-center gap-3">
+                  {countField && (
+                    <ItemCountSelect
+                      label={group.label}
+                      value={itemCounts[countField] ?? 0}
+                      disabled={!on}
+                      onChange={(v) => onItemCount(countField, v)}
+                    />
+                  )}
+                  {group.key && <Switch checked={on} onChange={(v) => onToggle(group.key as ResumeSectionKey, v)} label={group.label} />}
+                </div>
               </div>
 
               {on && group.items.length > 0 && (

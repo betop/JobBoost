@@ -10,6 +10,7 @@ import Button from "@/components/Button";
 import { labelForCode } from "@/components/JobCategoryInput";
 import { ArrowLeft, Edit, Mail, Phone, MapPin, Linkedin, Github } from "lucide-react";
 import { formatDate } from "@/utils/dateUtils";
+import { itemCountLabel, resolveResumeSections } from "@/utils/resumeSections";
 
 const TEMPLATE_META_MAP: Record<number, { name: string; accent: string; dark: string; medium: string }> = {
   1: { name: "Classic Blue", accent: "#2563eb", dark: "#1e3a5f", medium: "#3b82f6" },
@@ -93,6 +94,7 @@ export default function ProfileViewPage() {
         .filter(Boolean)
         .map((category) => labelForCode(category))
     : [];
+  const leadershipOn = resolveResumeSections(profile).leadership;
 
   return (
     <>
@@ -294,7 +296,7 @@ export default function ProfileViewPage() {
                         : "bg-gray-100 text-gray-600"
                     }`}
                   >
-                    Key Projects: {profile.include_key_projects ? "On" : "Off"}
+                    Key Projects: {profile.include_key_projects ? `On (${itemCountLabel(profile.key_projects_count)})` : "Off"}
                   </span>
                   <span
                     className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
@@ -303,7 +305,16 @@ export default function ProfileViewPage() {
                         : "bg-gray-100 text-gray-600"
                     }`}
                   >
-                    Certifications: {profile.include_certifications ? "On" : "Off"}
+                    Certifications: {profile.include_certifications ? `On (${itemCountLabel(profile.certifications_count)})` : "Off"}
+                  </span>
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                      leadershipOn
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-gray-100 text-gray-600"
+                    }`}
+                  >
+                    Leadership: {leadershipOn ? `On (${itemCountLabel(profile.leadership_count)})` : "Off"}
                   </span>
                   <span
                     className={`px-2.5 py-1 rounded-full text-xs font-semibold ${

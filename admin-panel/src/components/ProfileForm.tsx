@@ -22,7 +22,10 @@ import ResumeTemplatePreview from "@/components/ResumeTemplatePreview";
 import ResumeSectionsEditor from "@/components/ResumeSectionsEditor";
 import {
   clampBullets,
+  clampItemCount,
   resolveResumeSections,
+  ITEM_COUNT_MAX,
+  type ItemCountField,
   type ResumeSectionKey,
   type ResumeSections,
 } from "@/utils/resumeSections";
@@ -86,6 +89,10 @@ const profileSchema = z.object({
   certifications: z.array(z.object({ name: z.string().optional(), issuer: z.string().optional(), date: z.string().optional(), url: z.string().optional() })).optional().default([]),
   default_compensation: z.string().optional(),
   resume_sections: z.record(z.string(), z.union([z.boolean(), z.number()])),
+  // 0 = Auto (AI decides), 1-10 = exact number of items
+  key_projects_count: z.number().int().min(0).max(ITEM_COUNT_MAX).default(0),
+  certifications_count: z.number().int().min(0).max(ITEM_COUNT_MAX).default(0),
+  leadership_count: z.number().int().min(0).max(ITEM_COUNT_MAX).default(0),
 });
 
 type ProfileFormData = z.infer<typeof profileSchema>;
@@ -134,6 +141,9 @@ function defaultValuesFor(profile?: Profile): ProfileFormData {
       certifications: [],
       default_compensation: "",
       resume_sections: sections,
+      key_projects_count: 0,
+      certifications_count: 0,
+      leadership_count: 0,
     };
   }
   return {
@@ -157,6 +167,10 @@ function defaultValuesFor(profile?: Profile): ProfileFormData {
     certifications: (profile.certifications ?? []).map((c) => ({ name: c.name, issuer: c.issuer ?? "", date: c.date ?? "", url: c.url ?? "" })),
     default_compensation: profile.default_compensation ?? "",
     resume_sections: sections,
+    // null (never set) = Auto
+    key_projects_count: clampItemCount(profile.key_projects_count),
+    certifications_count: clampItemCount(profile.certifications_count),
+    leadership_count: clampItemCount(profile.leadership_count),
     education: profile.education?.length
       ? profile.education.map((e) => ({ ...e, start_date: toMonth(e.start_date), end_date: toMonth(e.end_date) }))
       : [{ degree: "", field_of_study: "", start_date: "" }],
@@ -207,6 +221,13 @@ export default function ProfileForm({ mode, profile, submitting, onSubmit, onCan
   const setSection = (key: ResumeSectionKey, value: boolean) =>
     setValue(`resume_sections.${key}`, value, { shouldDirty: true });
   const templateId = watch("resume_template") ?? 11;
+  const itemCounts = {
+    key_projects_count: watch("key_projects_count") ?? 0,
+    certifications_count: watch("certifications_count") ?? 0,
+    leadership_count: watch("leadership_count") ?? 0,
+  };
+  const setItemCount = (field: ItemCountField, value: number) =>
+    setValue(field, clampItemCount(value), { shouldDirty: true });
 
   /** Merge parsed resume data into the candidate fields only (no auto-save; settings are kept) */
   function handleAutofill(data: CreateProfileInput) {
@@ -244,6 +265,7 @@ export default function ProfileForm({ mode, profile, submitting, onSubmit, onCan
       .filter((c) => (c.name ?? "").trim() !== "")
       .map((c) => ({ name: (c.name ?? "").trim(), issuer: c.issuer, date: c.date, url: (c.url ?? "").trim() || undefined }));
     const resumeSections = data.resume_sections as ResumeSections;
+    const emptyValue = (v?: string) => (v ? v : mode === "edit" ? "" : undefined);
 
     const payload: ProfileFormPayload = {
       ...data,
@@ -256,10 +278,17 @@ export default function ProfileForm({ mode, profile, submitting, onSubmit, onCan
       include_key_projects: resumeSections.portfolio_projects,
       certifications,
       resume_template: data.resume_template ?? 11,
-      linkedin: data.linkedin || undefined,
-      github: data.github || undefined,
-      phone: data.phone || undefined,
-      location: data.location || undefined,
+      // Always sent; 0 = Auto
+      key_projects_count: clampItemCount(data.key_projects_count),
+      certifications_count: clampItemCount(data.certifications_count),
+      leadership_count: clampItemCount(data.leadership_count),
+      // Create: omit empty contact fields. Edit: send "" so an emptied field is cleared
+      // (the API treats omitted/null as "unchanged").
+      linkedin: emptyValue(data.linkedin),
+      github: emptyValue(data.github),
+      phone: emptyValue(data.phone),
+      location: emptyValue(data.location),
+      // Not cleared on edit: an empty category makes generation reject every job
       job_category: data.job_category || undefined,
     };
     if (mode === "edit") {
@@ -571,7 +600,12 @@ export default function ProfileForm({ mode, profile, submitting, onSubmit, onCan
                 sections={sections}
                 onToggle={setSection}
                 onBulletCount={(key, value) => setValue(`resume_sections.${key}`, clampBullets(value, value), { shouldDirty: true })}
-                onReset={() => setValue("resume_sections", resolveResumeSections(null), { shouldDirty: true })}
+                onReset={() => {
+                  setValue("resume_sections", resolveResumeSections(null), { shouldDirty: true });
+                  (["key_projects_count", "certifications_count", "leadership_count"] as const).forEach((f) => setItemCount(f, 0));
+                }}
+                itemCounts={itemCounts}
+                onItemCount={setItemCount}
                 includeAchievements={field.value ?? false}
                 onIncludeAchievements={field.onChange}
               />

@@ -148,6 +148,7 @@ export const helpSections: HelpSection[] = [
       { text: "Education and work experience entries (add, remove, current-job checkbox, month pickers)." },
       { text: "Resume template: the layout used for the PDF. Admins can only pick templates that a super admin has made visible." },
       { text: "Resume sections: include or exclude Key Projects, Certifications and Awards & Recognition." },
+      { text: "Item counts: next to Key projects, Certifications and Leadership on the Resume template tab, pick how many items to generate (1-10) or Auto to let the AI decide. The certifications count applies only to AI-generated certifications; manual certifications are always used as entered." },
       { text: "Generation API: an option to use the legacy generation API for this profile." },
       { text: "Job filtering: optionally block lead-level and architect roles (no resume is generated for them)." },
       { text: "AI model: choose Claude Haiku 4.5 (recommended) or Haiku 5.5 (lower price) per profile; it applies to resumes, cover letters and chat for that profile." },

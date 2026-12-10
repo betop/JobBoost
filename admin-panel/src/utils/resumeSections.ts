@@ -169,3 +169,32 @@ export function resolveResumeSections(profile?: {
   }
   return out;
 }
+
+/**
+ * Per-profile item counts (top-level profile fields, not part of resume_sections).
+ * 0 or null = "Auto" (the AI decides); 1-10 = generate exactly that many items.
+ */
+export type ItemCountField = "key_projects_count" | "certifications_count" | "leadership_count";
+export type ItemCounts = Record<ItemCountField, number>;
+
+export const ITEM_COUNT_MAX = 10;
+
+/** Section switch each count belongs to (the count control is disabled while the section is off) */
+export const ITEM_COUNT_BY_SECTION: Partial<Record<ResumeSectionKey, ItemCountField>> = {
+  portfolio_projects: "key_projects_count",
+  certifications: "certifications_count",
+  leadership: "leadership_count",
+};
+
+/** null / missing / invalid → 0 (Auto); otherwise clamped to 0..ITEM_COUNT_MAX */
+export const clampItemCount = (v: unknown): number => {
+  if (v == null || v === "") return 0;
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(ITEM_COUNT_MAX, Math.max(0, n)) : 0;
+};
+
+/** "Auto" for 0/null, otherwise the number */
+export const itemCountLabel = (v: unknown): string => {
+  const n = clampItemCount(v);
+  return n === 0 ? "Auto" : String(n);
+};

@@ -27,6 +27,15 @@ query "profiles/{id}" verb=PUT {
     bool include_key_projects?
     bool include_certifications?
     bool include_achievements?
+    int key_projects_count? {
+      description = "Exact number of AI-generated key/portfolio projects (0-10); 0 = default (AI decides); omit to keep"
+    }
+    int certifications_count? {
+      description = "Exact number of AI-proposed certifications (0-10); 0 = default; ignored when manual certifications exist; omit to keep"
+    }
+    int leadership_count? {
+      description = "Exact number of AI-generated leadership/entrepreneurial items (0-10); 0 = default (AI decides); omit to keep"
+    }
     bool use_legacy_api?
     bool hide?
     bool block_lead_roles?
@@ -329,6 +338,46 @@ query "profiles/{id}" verb=PUT {
       }
     }
   
+    // Per-section AI item counts: omitted (null) = keep; 0..10 (0 = default, AI decides)
+    conditional {
+      if ($input.key_projects_count != null) {
+        precondition ($input.key_projects_count >= 0 && $input.key_projects_count <= 10) {
+          error_type = "inputerror"
+          error = "key_projects_count must be between 0 and 10"
+        }
+
+        var.update $payload.key_projects_count {
+          value = $input.key_projects_count
+        }
+      }
+    }
+
+    conditional {
+      if ($input.certifications_count != null) {
+        precondition ($input.certifications_count >= 0 && $input.certifications_count <= 10) {
+          error_type = "inputerror"
+          error = "certifications_count must be between 0 and 10"
+        }
+
+        var.update $payload.certifications_count {
+          value = $input.certifications_count
+        }
+      }
+    }
+
+    conditional {
+      if ($input.leadership_count != null) {
+        precondition ($input.leadership_count >= 0 && $input.leadership_count <= 10) {
+          error_type = "inputerror"
+          error = "leadership_count must be between 0 and 10"
+        }
+
+        var.update $payload.leadership_count {
+          value = $input.leadership_count
+        }
+      }
+    }
+
     conditional {
       if ($input.allowed_languages != null) {
         var.update $payload.allowed_languages {
@@ -645,6 +694,9 @@ query "profiles/{id}" verb=PUT {
     resume_template: $p.resume_template
     resume_sections: $p.resume_sections
     spoken_languages: $p.spoken_languages
+    key_projects_count  : $p|get:"key_projects_count":null
+    certifications_count: $p|get:"certifications_count":null
+    leadership_count    : $p|get:"leadership_count":null
     created_at     : $p.created_at
     billing_admin_id: $p.billing_admin_id
     education      : $education_out

@@ -42,6 +42,12 @@ export interface Profile {
   spoken_languages?: string | null;
   /** Section/item visibility (see utils/resumeSections.ts); null = defaults */
   resume_sections?: Partial<Record<string, boolean | number>> | null;
+  /** Exact number of key projects to generate (1-10); 0 or null = Auto (AI decides) */
+  key_projects_count?: number | null;
+  /** Exact number of AI-generated certifications (1-10); ignored when manual certifications exist. 0 or null = Auto */
+  certifications_count?: number | null;
+  /** Exact number of leadership / entrepreneurial items (1-10); 0 or null = Auto */
+  leadership_count?: number | null;
   ai_model?: string;
   certifications?: Certification[];
   default_compensation?: string;
@@ -93,6 +99,12 @@ export interface CreateProfileInput {
   allowed_languages?: string;
   spoken_languages?: string;
   resume_sections?: Partial<Record<string, boolean | number>>;
+  /** 0 = Auto, 1-10 = exact count */
+  key_projects_count?: number;
+  /** 0 = Auto, 1-10 = exact count (AI-generated certifications only) */
+  certifications_count?: number;
+  /** 0 = Auto, 1-10 = exact count */
+  leadership_count?: number;
   ai_model?: string;
   certifications?: Certification[];
   clear_certifications?: boolean;
