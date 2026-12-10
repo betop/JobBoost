@@ -617,7 +617,7 @@ export default function ProfileForm({ mode, profile, submitting, onSubmit, onCan
           />
 
           <div className="xl:sticky xl:top-32">
-            <ResumeTemplatePreview templateId={templateId} sections={sections} />
+            <ResumeTemplatePreview templateId={templateId} sections={sections} itemCounts={itemCounts} />
           </div>
         </div>
       </div>
