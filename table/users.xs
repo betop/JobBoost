@@ -1,4 +1,6 @@
 // users table — profile_ids is a UUID array (supports multiple profiles per user)\n// is_approved controls admin login access (super_admin bypasses this)\n// created_by tracks which admin created this user\n// assigned_bidder_ids on admin records = bidders assigned to that admin by super_admin
+// email_verified: false = self-registered admin who has not confirmed their email yet (login blocked);
+// null (existing users, admin-created users) or true = treated as verified
 table users {
   auth = true
 
@@ -29,6 +31,8 @@ table users {
     decimal? usage_rate?
     bool? deleted?
     int? free_generations_remaining?
+    bool? email_verified?
+    timestamp? email_verified_at?
   }
 
   index = [

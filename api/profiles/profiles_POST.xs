@@ -23,6 +23,15 @@ query profiles verb=POST {
     bool include_key_projects?
     bool include_certifications?
     bool include_achievements?
+    int key_projects_count? {
+      description = "Exact number of AI-generated key/portfolio projects (0-10); 0 = default (AI decides)"
+    }
+    int certifications_count? {
+      description = "Exact number of AI-proposed certifications (0-10); 0 = default; ignored when manual certifications exist"
+    }
+    int leadership_count? {
+      description = "Exact number of AI-generated leadership/entrepreneurial items (0-10); 0 = default (AI decides)"
+    }
     bool use_legacy_api?
     bool block_lead_roles?
     bool check_duplicate_url?
@@ -191,6 +200,22 @@ query profiles verb=POST {
       }
     }
 
+    // Per-section AI item counts: 0..10 (0 / null = default, AI decides)
+    precondition ($input.key_projects_count == null || ($input.key_projects_count >= 0 && $input.key_projects_count <= 10)) {
+      error_type = "inputerror"
+      error = "key_projects_count must be between 0 and 10"
+    }
+
+    precondition ($input.certifications_count == null || ($input.certifications_count >= 0 && $input.certifications_count <= 10)) {
+      error_type = "inputerror"
+      error = "certifications_count must be between 0 and 10"
+    }
+
+    precondition ($input.leadership_count == null || ($input.leadership_count >= 0 && $input.leadership_count <= 10)) {
+      error_type = "inputerror"
+      error = "leadership_count must be between 0 and 10"
+    }
+
     // Validate the chosen model (unknown / retired -> Haiku 4.5)
     function.run "ai/resolve_model" {
       input = {ai_model: $input.ai_model}
@@ -214,6 +239,9 @@ query profiles verb=POST {
         include_key_projects  : ($input.include_key_projects|json_encode) != "" ? $input.include_key_projects : true
         include_certifications: ($input.include_certifications|json_encode) != "" ? $input.include_certifications : true
         include_achievements  : ($input.include_achievements|json_encode) != "" ? $input.include_achievements : true
+        key_projects_count    : $input.key_projects_count
+        certifications_count  : $input.certifications_count
+        leadership_count      : $input.leadership_count
         use_legacy_api        : ($input.use_legacy_api|json_encode) != "" ? $input.use_legacy_api : false
         block_lead_roles      : ($input.block_lead_roles|json_encode) != "" ? $input.block_lead_roles : false
         check_duplicate_url   : ($input.check_duplicate_url|json_encode) != "" ? $input.check_duplicate_url : true
@@ -387,6 +415,9 @@ query profiles verb=POST {
         resume_template: $p.resume_template
         resume_sections: $p.resume_sections
         spoken_languages: $p.spoken_languages
+        key_projects_count  : $p|get:"key_projects_count":null
+        certifications_count: $p|get:"certifications_count":null
+        leadership_count    : $p|get:"leadership_count":null
         billing_admin_id: $p.billing_admin_id
         education      : $education_out
         work_experience: $work_out

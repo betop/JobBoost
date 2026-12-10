@@ -1680,6 +1680,75 @@ Validation:
               value = ($section_prefs|get:"leadership":true) == true
             }
 
+            // Per-profile exact item counts (profile.*_count): null / 0 = default (AI decides); clamped to 0..10.
+            // A count only applies when its section is included; the certifications count is ignored when manual certifications exist.
+            var $key_projects_count {
+              value = $prof|get:"key_projects_count":0
+            }
+
+            var.update $key_projects_count {
+              value = $key_projects_count|first_notnull:0|to_int
+            }
+
+            conditional {
+              if ($key_projects_count < 0 || !$include_key_projects_flag) {
+                var.update $key_projects_count {
+                  value = 0
+                }
+              }
+
+              elseif ($key_projects_count > 10) {
+                var.update $key_projects_count {
+                  value = 10
+                }
+              }
+            }
+
+            var $certifications_count {
+              value = $prof|get:"certifications_count":0
+            }
+
+            var.update $certifications_count {
+              value = $certifications_count|first_notnull:0|to_int
+            }
+
+            conditional {
+              if ($certifications_count < 0 || !$include_certifications_flag || ($user_certs|count) > 0) {
+                var.update $certifications_count {
+                  value = 0
+                }
+              }
+
+              elseif ($certifications_count > 10) {
+                var.update $certifications_count {
+                  value = 10
+                }
+              }
+            }
+
+            var $leadership_count {
+              value = $prof|get:"leadership_count":0
+            }
+
+            var.update $leadership_count {
+              value = $leadership_count|first_notnull:0|to_int
+            }
+
+            conditional {
+              if ($leadership_count < 0 || !$include_leadership_flag) {
+                var.update $leadership_count {
+                  value = 0
+                }
+              }
+
+              elseif ($leadership_count > 10) {
+                var.update $leadership_count {
+                  value = 10
+                }
+              }
+            }
+
+
             var $include_technical_skills_flag {
               value = ($section_prefs|get:"technical_skills":true) == true
             }
@@ -1893,6 +1962,144 @@ Validation:
 
             var.update $system_prompt {
               value = $system_prompt ~ $section_rules_text
+            }
+
+            // Exact item counts: repeat the single placeholder item N times in the JSON structure (runs after the
+            // excluded-section removals, which match the single-item strings) and add an override to the system prompt.
+            var $count_rules_text {
+              value = ""
+            }
+
+            var $project_placeholder {
+              value = "{\"name\":\"[Project Name] ([Technologies])\",\"description\":\"[Action verb + process + result]\"}"
+            }
+
+            var $cert_placeholder {
+              value = "{\"name\":\"[Cert Name]\",\"issuer\":\"[Issuer]\"}"
+            }
+
+            var $leadership_placeholder {
+              value = "{\"name\":\"[Initiative Name]\",\"role\":\"[Role]\",\"description\":\"[Responsibilities and results]\"}"
+            }
+
+            conditional {
+              if ($key_projects_count > 0) {
+                var $kp_schema_items {
+                  value = []
+                }
+
+                for ($key_projects_count) {
+                  each as $kp_i {
+                    var.update $kp_schema_items {
+                      value = $kp_schema_items|push:$project_placeholder
+                    }
+                  }
+                }
+
+                var $kp_schema_joined {
+                  value = $kp_schema_items|join:","
+                }
+
+                var $kp_schema_old {
+                  value = "\"portfolio_projects\":[" ~ $project_placeholder ~ "]"
+                }
+
+                var $kp_schema_new {
+                  value = "\"portfolio_projects\":[" ~ $kp_schema_joined ~ "]"
+                }
+
+                var.update $resume_schema {
+                  value = $resume_schema|replace:$kp_schema_old:$kp_schema_new
+                }
+
+                var.update $count_rules_text {
+                  value = $count_rules_text ~ "\n- portfolio_projects MUST contain exactly " ~ $key_projects_count ~ " entries, not fewer and not more."
+                }
+              }
+            }
+
+            conditional {
+              if ($certifications_count > 0) {
+                var $ct_schema_items {
+                  value = []
+                }
+
+                for ($certifications_count) {
+                  each as $ct_i {
+                    var.update $ct_schema_items {
+                      value = $ct_schema_items|push:$cert_placeholder
+                    }
+                  }
+                }
+
+                var $ct_schema_joined {
+                  value = $ct_schema_items|join:","
+                }
+
+                var $ct_schema_old {
+                  value = "\"certifications\":[" ~ $cert_placeholder ~ "]"
+                }
+
+                var $ct_schema_new {
+                  value = "\"certifications\":[" ~ $ct_schema_joined ~ "]"
+                }
+
+                var.update $resume_schema {
+                  value = $resume_schema|replace:$ct_schema_old:$ct_schema_new
+                }
+
+                var.update $count_rules_text {
+                  value = $count_rules_text ~ "\n- certifications MUST contain exactly " ~ $certifications_count ~ " entries, not fewer and not more."
+                }
+              }
+            }
+
+            conditional {
+              if ($leadership_count > 0) {
+                var $ld_schema_items {
+                  value = []
+                }
+
+                for ($leadership_count) {
+                  each as $ld_i {
+                    var.update $ld_schema_items {
+                      value = $ld_schema_items|push:$leadership_placeholder
+                    }
+                  }
+                }
+
+                var $ld_schema_joined {
+                  value = $ld_schema_items|join:","
+                }
+
+                var $ld_schema_old {
+                  value = "\"leadership_enterpreneurial_experience\":[" ~ $leadership_placeholder ~ "]"
+                }
+
+                var $ld_schema_new {
+                  value = "\"leadership_enterpreneurial_experience\":[" ~ $ld_schema_joined ~ "]"
+                }
+
+                var.update $resume_schema {
+                  value = $resume_schema|replace:$ld_schema_old:$ld_schema_new
+                }
+
+                var.update $count_rules_text {
+                  value = $count_rules_text ~ "\n- leadership_enterpreneurial_experience MUST contain exactly " ~ $leadership_count ~ " entries, not fewer and not more."
+                }
+              }
+            }
+
+            conditional {
+              if ($count_rules_text != "") {
+                var.update $system_prompt {
+                  value = $system_prompt ~ "\n\n========================================================\nSECTION ITEM COUNTS (OVERRIDE)\n========================================================\n\nThese exact counts OVERRIDE any entry limits stated above (such as \"at most 4\", \"at most 3\" or \"1 to 3 entries\"). Every entry still follows all other rules for its section:" ~ $count_rules_text
+                }
+
+                var.update $omit_instruction {
+                  value = $omit_instruction ~ "\n\nIMPORTANT: Return exactly these numbers of entries (match the number of items in the JSON structure above):" ~ $count_rules_text
+                }
+              }
             }
 
             // Schema example bullet arrays follow the configured counts (the model copies the example length)
@@ -2362,6 +2569,128 @@ Validation:
                       }
                     }
                     // ==================== END DATE / CERTIFICATION NORMALIZATION ====================
+
+                    // ==================== SECTION ITEM COUNT ENFORCEMENT ====================
+                    // Count > 0: truncate to the first N items; fewer than N is kept as-is (nothing is invented) and logged.
+                    // The certifications count is already 0 when manual certifications exist, so those are never truncated.
+                    conditional {
+                      if ($resume_is_obj) {
+                        conditional {
+                          if ($key_projects_count > 0) {
+                            var $kp_final_items {
+                              value = $resume_final|get:"portfolio_projects":null
+                            }
+
+                            var $kp_actual {
+                              value = 0
+                            }
+
+                            conditional {
+                              if ($kp_final_items != null && ($kp_final_items|is_array)) {
+                                var.update $kp_actual {
+                                  value = $kp_final_items|count
+                                }
+                              }
+                            }
+
+                            conditional {
+                              if ($kp_actual > $key_projects_count) {
+                                var $kp_truncated {
+                                  value = $kp_final_items|slice:0:$key_projects_count
+                                }
+
+                                var.update $resume_final {
+                                  value = $resume_final|set:"portfolio_projects":$kp_truncated
+                                }
+                              }
+
+                              elseif ($kp_actual < $key_projects_count) {
+                                debug.log {
+                                  value = {section: "portfolio_projects", expected: $key_projects_count, actual: $kp_actual}
+                                }
+                              }
+                            }
+                          }
+                        }
+
+                        conditional {
+                          if ($certifications_count > 0) {
+                            var $ct_final_items {
+                              value = $resume_final|get:"certifications":null
+                            }
+
+                            var $ct_actual {
+                              value = 0
+                            }
+
+                            conditional {
+                              if ($ct_final_items != null && ($ct_final_items|is_array)) {
+                                var.update $ct_actual {
+                                  value = $ct_final_items|count
+                                }
+                              }
+                            }
+
+                            conditional {
+                              if ($ct_actual > $certifications_count) {
+                                var $ct_truncated {
+                                  value = $ct_final_items|slice:0:$certifications_count
+                                }
+
+                                var.update $resume_final {
+                                  value = $resume_final|set:"certifications":$ct_truncated
+                                }
+                              }
+
+                              elseif ($ct_actual < $certifications_count) {
+                                debug.log {
+                                  value = {section: "certifications", expected: $certifications_count, actual: $ct_actual}
+                                }
+                              }
+                            }
+                          }
+                        }
+
+                        conditional {
+                          if ($leadership_count > 0) {
+                            var $ld_final_items {
+                              value = $resume_final|get:"leadership_enterpreneurial_experience":null
+                            }
+
+                            var $ld_actual {
+                              value = 0
+                            }
+
+                            conditional {
+                              if ($ld_final_items != null && ($ld_final_items|is_array)) {
+                                var.update $ld_actual {
+                                  value = $ld_final_items|count
+                                }
+                              }
+                            }
+
+                            conditional {
+                              if ($ld_actual > $leadership_count) {
+                                var $ld_truncated {
+                                  value = $ld_final_items|slice:0:$leadership_count
+                                }
+
+                                var.update $resume_final {
+                                  value = $resume_final|set:"leadership_enterpreneurial_experience":$ld_truncated
+                                }
+                              }
+
+                              elseif ($ld_actual < $leadership_count) {
+                                debug.log {
+                                  value = {section: "leadership_enterpreneurial_experience", expected: $leadership_count, actual: $ld_actual}
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                    // ==================== END SECTION ITEM COUNT ENFORCEMENT ====================
 
                     // Section / item visibility, date normalization, DB-only education location, spoken languages
                     function.run "resume/apply_section_preferences" {

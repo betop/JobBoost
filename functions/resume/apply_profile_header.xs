@@ -1,8 +1,10 @@
 // Deterministically overwrite the contact fields of a generated resume header with the
 // profile record (source of truth). The AI sometimes omits or garbles phone / LinkedIn /
 // email / location, so this runs after the AI JSON is parsed and before it is stored.
-// Only fields that have a non-blank value in the profile are set; otherwise the AI value
-// is left untouched. Never throws: on any problem the original resume is returned.
+// Name and email are set only when the profile has a non-blank value (otherwise the AI value
+// is left untouched). Phone, location and LinkedIn always follow the profile: a blank profile
+// value clears them (phone/location "", linkedin {display:"",url:""}), so a stale or invented
+// AI value never shows. Never throws: on any problem the original resume is returned.
 function "resume/apply_profile_header" {
   description = "Overwrite resume header name/email/phone/location/linkedin from the profile record"
 
@@ -65,28 +67,27 @@ function "resume/apply_profile_header" {
               value = $p|get:"phone_number":null|first_notnull:""|to_text|trim
             }
 
-            conditional {
-              if ($phone != "") {
-                var.update $fields {
-                  value = $fields|set:"phone":$phone
-                }
-              }
+            // Blank profile phone -> "" (cleared), never the AI's value
+            var.update $fields {
+              value = $fields|set:"phone":$phone
             }
 
             var $location {
               value = $p|get:"location":null|first_notnull:""|to_text|trim
             }
 
-            conditional {
-              if ($location != "") {
-                var.update $fields {
-                  value = $fields|set:"location":$location
-                }
-              }
+            // Blank profile location -> "" (cleared), never the AI's value
+            var.update $fields {
+              value = $fields|set:"location":$location
             }
 
             var $li_raw {
               value = $p|get:"linkedin_url":null|first_notnull:""|to_text|trim
+            }
+
+            // Blank profile LinkedIn -> empty link object (the PDF renderer skips an empty display)
+            var.update $fields {
+              value = $fields|set:"linkedin":({}|set:"display":""|set:"url":"")
             }
 
             conditional {

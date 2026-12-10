@@ -28,6 +28,18 @@ table profile {
     bool include_key_projects?=true
     bool include_certifications?=true
     bool include_achievements?=true
+    int key_projects_count? {
+      description = "Exact number of AI-generated items; null or 0 = default (AI decides)"
+    }
+
+    int certifications_count? {
+      description = "Exact number of AI-generated items; null or 0 = default (AI decides) (ignored when manual certifications exist)"
+    }
+
+    int leadership_count? {
+      description = "Exact number of AI-generated items; null or 0 = default (AI decides)"
+    }
+
     bool use_legacy_api?
     bool hide?
     bool block_lead_roles?
