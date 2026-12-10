@@ -108,6 +108,8 @@ export interface CreateProfileInput {
   ai_model?: string;
   certifications?: Certification[];
   clear_certifications?: boolean;
+  /** Edit only: fields to clear (set to null). Xano treats "" like null, so an empty value alone means "unchanged" */
+  clear_fields?: Array<"phone" | "location" | "linkedin" | "github" | "tag">;
   default_compensation?: string;
   billing_admin_id?: string;
 }

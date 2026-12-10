@@ -16,6 +16,10 @@ query "profiles/{id}" verb=PUT {
     text location?
     text linkedin?
     text github?
+    json clear_fields? {
+      description = "List of contact fields to clear (set to null): any of phone, location, linkedin, github, tag. Overrides the matching value inputs."
+    }
+
     text job_category?
     int resume_template?
     json education?
@@ -446,6 +450,60 @@ query "profiles/{id}" verb=PUT {
       }
     }
   
+    // Explicit clears: "" compares equal to null in Xano, so an emptied field never reaches the
+    // checks above. clear_fields runs last so it overrides the matching value inputs; unknown names are ignored.
+    var $clear_list {
+      value = $input.clear_fields|first_notnull:[]
+    }
+
+    conditional {
+      if (($clear_list|is_array) == false) {
+        var.update $clear_list {
+          value = []
+        }
+      }
+    }
+
+    conditional {
+      if (("phone"|in:$clear_list)) {
+        var.update $payload {
+          value = $payload|set:"phone_number":""
+        }
+      }
+    }
+
+    conditional {
+      if (("location"|in:$clear_list)) {
+        var.update $payload {
+          value = $payload|set:"location":""
+        }
+      }
+    }
+
+    conditional {
+      if (("linkedin"|in:$clear_list)) {
+        var.update $payload {
+          value = $payload|set:"linkedin_url":""
+        }
+      }
+    }
+
+    conditional {
+      if (("github"|in:$clear_list)) {
+        var.update $payload {
+          value = $payload|set:"github_url":""
+        }
+      }
+    }
+
+    conditional {
+      if (("tag"|in:$clear_list)) {
+        var.update $payload {
+          value = $payload|set:"tag":""
+        }
+      }
+    }
+
     var.update $payload.updated_at {
       value = now
     }
