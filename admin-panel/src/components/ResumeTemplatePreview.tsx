@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { renderResumePreviewUrl } from "@/utils/pdfDownload";
-import type { ResumeSections } from "@/utils/resumeSections";
+import { clampItemCount, type ItemCounts, type ResumeSections } from "@/utils/resumeSections";
 
 /**
  * Live PDF preview of the selected template with "John Doe" sample data, rendered by the same
  * swiftcv generator the extension uses. Section/item checkboxes and bullet counts are applied to the
  * sample the same way the server applies them to a generated resume (apply_section_preferences).
+ * Item counts set how many sample projects / certifications / leadership entries are shown.
  */
 
 const BULLETS = [
@@ -22,6 +23,48 @@ const BULLETS = [
   "Instrumented services with OpenTelemetry, reducing mean time to resolution 35%.",
   "Partnered with product and design to ship a one-click reorder flow, lifting repeat purchases 12%.",
   "Hardened authentication with OAuth 2.0 and short-lived tokens, closing 14 audit findings.",
+];
+
+type Rec = Record<string, unknown>;
+
+// Sample pools (10 each = the max item count). "Auto" shows the first item only.
+const CERTIFICATIONS: Rec[] = [
+  { name: "AWS Certified Developer - Associate", issuer: "Amazon Web Services", date: "Jun 2024", url: "https://www.credly.com/badges/example" },
+  { name: "Certified Kubernetes Application Developer", issuer: "The Linux Foundation", date: "Mar 2024" },
+  { name: "HashiCorp Certified: Terraform Associate", issuer: "HashiCorp", date: "Nov 2023" },
+  { name: "Google Professional Cloud Developer", issuer: "Google Cloud", date: "Aug 2023" },
+  { name: "Microsoft Certified: Azure Developer Associate", issuer: "Microsoft", date: "May 2023" },
+  { name: "MongoDB Certified Developer Associate", issuer: "MongoDB", date: "Jan 2023" },
+  { name: "CompTIA Security+", issuer: "CompTIA", date: "Oct 2022" },
+  { name: "Oracle Certified Professional: Java SE 17 Developer", issuer: "Oracle", date: "Jul 2022" },
+  { name: "Certified ScrumMaster", issuer: "Scrum Alliance", date: "Apr 2022" },
+  { name: "GitHub Actions Certification", issuer: "GitHub", date: "Feb 2022" },
+];
+
+const PROJECTS: Rec[] = [
+  { name: "Inventory Forecasting Service (Python, FastAPI)", description: "Developed a demand forecasting API that reduced stockouts 22% across 300 SKUs." },
+  { name: "Realtime Order Tracker (TypeScript, WebSockets)", description: "Built a live order-status dashboard serving 5K concurrent users with sub-second updates." },
+  { name: "Price Comparison Crawler (Go, Redis)", description: "Wrote a concurrent crawler indexing 1M product prices daily with 99.5% freshness." },
+  { name: "Feature Flag CLI (Node.js)", description: "Created a CLI to audit stale flags, removing 120 dead code paths across 9 repos." },
+  { name: "Recommendation Engine (Python, PyTorch)", description: "Trained a collaborative-filtering model that lifted click-through 9% in A/B tests." },
+  { name: "Log Anomaly Detector (Rust)", description: "Implemented streaming anomaly detection over 2 GB/hour of logs with 40 MB memory." },
+  { name: "Serverless Image Resizer (AWS Lambda, S3)", description: "Shipped on-the-fly image resizing that cut page weight 35% for mobile shoppers." },
+  { name: "Open-Source Rate Limiter (Go)", description: "Published a token-bucket library adopted by 30+ projects, 800 GitHub stars." },
+  { name: "Checkout Load Test Suite (k6)", description: "Designed load tests simulating Black Friday traffic, exposing 3 scaling bottlenecks." },
+  { name: "Accessibility Linter (TypeScript)", description: "Built an ESLint plugin flagging 25 WCAG issues, adopted by 4 frontend teams." },
+];
+
+const LEADERSHIP: Rec[] = [
+  { name: "Platform Reliability Guild", role: "Organizer", description: "Organized a cross-team guild that standardized on-call runbooks for 6 services." },
+  { name: "Engineering Mentorship Program", role: "Mentor", description: "Mentored 6 junior engineers; 4 were promoted within 18 months." },
+  { name: "Internal Tech Talks Series", role: "Coordinator", description: "Ran a monthly talk series with 25 sessions and 80 average attendees." },
+  { name: "Hackathon Team", role: "Team Captain", description: "Led a 4-person team to first place with a fraud-detection prototype later productized." },
+  { name: "Campus Recruiting", role: "Interviewer", description: "Conducted 60+ technical interviews and redesigned the take-home exercise." },
+  { name: "Open-Source Maintainer", role: "Maintainer", description: "Triaged 300+ issues and reviewed 150 pull requests for a popular API toolkit." },
+  { name: "Women in Tech Meetup", role: "Volunteer", description: "Co-hosted quarterly meetups growing membership from 40 to 220." },
+  { name: "Code Quality Initiative", role: "Driver", description: "Introduced static analysis gates that cut production bugs 25% in two quarters." },
+  { name: "Freelance Web Studio", role: "Founder", description: "Delivered 12 client websites and grew repeat business to 60% of revenue." },
+  { name: "University ACM Chapter", role: "Vice President", description: "Organized coding workshops for 150 students and a regional programming contest." },
 ];
 
 const SAMPLE = {
@@ -52,15 +95,9 @@ const SAMPLE = {
       Relevant: "Distributed Systems, Databases, Algorithms",
     },
   ],
-  certifications: [
-    { name: "AWS Certified Developer - Associate", issuer: "Amazon Web Services", date: "Jun 2024", url: "https://www.credly.com/badges/example" },
-  ],
-  portfolio_projects: [
-    { name: "Inventory Forecasting Service (Python, FastAPI)", description: "Developed a demand forecasting API that reduced stockouts 22% across 300 SKUs." },
-  ],
-  leadership_enterpreneurial_experience: [
-    { name: "Platform Reliability Guild", role: "Organizer", description: "Organized a cross-team guild that standardized on-call runbooks for 6 services." },
-  ],
+  certifications: [] as Rec[],
+  portfolio_projects: [] as Rec[],
+  leadership_enterpreneurial_experience: [] as Rec[],
   technical_skills: {
     programming: "TypeScript, Python, Go, SQL",
     softwares: "AWS, Terraform, Docker, Kubernetes, PostgreSQL",
@@ -69,10 +106,14 @@ const SAMPLE = {
   languages: ["English (Native)", "Spanish (Professional)"],
 };
 
-type Rec = Record<string, unknown>;
+/** Item count for the preview: 0 / missing = "Auto", shown as one sample item */
+const previewCount = (v: unknown) => clampItemCount(v) || 1;
 
-function applySections(s: ResumeSections): Rec {
+function applySections(s: ResumeSections, counts?: Partial<ItemCounts>): Rec {
   const r: Rec = JSON.parse(JSON.stringify(SAMPLE));
+  r.certifications = CERTIFICATIONS.slice(0, previewCount(counts?.certifications_count));
+  r.portfolio_projects = PROJECTS.slice(0, previewCount(counts?.key_projects_count));
+  r.leadership_enterpreneurial_experience = LEADERSHIP.slice(0, previewCount(counts?.leadership_count));
   const header = r.header as Rec;
   const headerMap: [keyof ResumeSections, string][] = [
     ["name", "name"], ["headline", "title"], ["location", "location"], ["email", "email"],
@@ -136,12 +177,21 @@ function applySections(s: ResumeSections): Rec {
   return r;
 }
 
-export default function ResumeTemplatePreview({ templateId, sections }: { templateId: number; sections: ResumeSections }) {
+export default function ResumeTemplatePreview({
+  templateId,
+  sections,
+  itemCounts,
+}: {
+  templateId: number;
+  sections: ResumeSections;
+  /** Per-profile item counts (0 = Auto); the sample shows that many projects / certifications / leadership items */
+  itemCounts?: Partial<ItemCounts>;
+}) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const urlRef = useRef<string | null>(null);
-  const key = JSON.stringify({ templateId, sections });
+  const key = JSON.stringify({ templateId, sections, itemCounts });
 
   useEffect(() => {
     let cancelled = false;
@@ -149,7 +199,7 @@ export default function ResumeTemplatePreview({ templateId, sections }: { templa
     // Debounce so clicking through checkboxes doesn't re-render the PDF on every click
     const t = setTimeout(async () => {
       try {
-        const next = await renderResumePreviewUrl(applySections(sections), templateId);
+        const next = await renderResumePreviewUrl(applySections(sections, itemCounts), templateId);
         if (cancelled) { URL.revokeObjectURL(next); return; }
         if (urlRef.current) URL.revokeObjectURL(urlRef.current);
         urlRef.current = next;
