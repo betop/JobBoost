@@ -294,6 +294,10 @@ export default function ProfileForm({ mode, profile, submitting, onSubmit, onCan
     if (mode === "edit") {
       // An empty list is an explicit "remove all" (clear_certifications), not "leave unchanged"
       payload.clear_certifications = certifications.length === 0;
+      // Emptied contact fields / tag must be cleared explicitly: the API cannot tell "" from "omitted"
+      const clearable = { phone: data.phone, location: data.location, linkedin: data.linkedin, github: data.github, tag: data.tag } as const;
+      payload.clear_fields = (Object.keys(clearable) as Array<keyof typeof clearable>)
+        .filter((k) => !(clearable[k] ?? "").trim());
       if (isSuperAdmin && billingAdminId !== initialBillingAdminId) payload.billing_admin_id = billingAdminId;
     } else if (isSuperAdmin) {
       payload.billing_admin_id = billingAdminId;
