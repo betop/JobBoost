@@ -876,10 +876,18 @@ function "resume/apply_section_preferences" {
                           value = $er|get:"end_date":null|first_notnull:""|to_text|trim
                         }
 
+                        var $er_degree_title {
+                          value = $er|get:"degree_title":null|first_notnull:""|to_text|trim
+                        }
+
+                        var $er_field {
+                          value = $er|get:"field_of_study":null|first_notnull:""|to_text|trim
+                        }
+
                         conditional {
                           if ($er_name != "") {
                             array.push $edu_rows {
-                              value = {name: $er_name, location: $er_location, end_date: $er_end}
+                              value = {name: $er_name, location: $er_location, end_date: $er_end, degree_title: $er_degree_title, field_of_study: $er_field}
                             }
                           }
                         }
@@ -994,6 +1002,102 @@ function "resume/apply_section_preferences" {
                           else {
                             var.update $ed_clean {
                               value = $ed_clean|unset:"location"
+                            }
+                          }
+                        }
+
+                        // Degree / major: the education table is the source of truth when matched
+                        var $deg_from_db {
+                          value = false
+                        }
+
+                        conditional {
+                          if ($ed_match != null) {
+                            var $db_degree_title {
+                              value = $ed_match|get:"degree_title":""
+                            }
+
+                            var $db_field {
+                              value = $ed_match|get:"field_of_study":""
+                            }
+
+                            conditional {
+                              if ($db_degree_title != "") {
+                                var $db_degree_upper {
+                                  value = $db_degree_title|to_upper
+                                }
+
+                                var.update $ed_clean {
+                                  value = $ed_clean|set:"degree":$db_degree_upper
+                                }
+
+                                var.update $deg_from_db {
+                                  value = true
+                                }
+                              }
+                            }
+
+                            conditional {
+                              if ($db_field != "") {
+                                var.update $ed_clean {
+                                  value = $ed_clean|set:"major":$db_field
+                                }
+                              }
+
+                              else {
+                                var.update $ed_clean {
+                                  value = $ed_clean|unset:"major"
+                                }
+                              }
+                            }
+                          }
+                        }
+
+                        // Safety net: strip a duplicated " IN <major>" tail from an AI-written degree
+                        conditional {
+                          if (!$deg_from_db) {
+                            var $sn_degree {
+                              value = $ed_clean|get:"degree":null|first_notnull:""|to_text|trim
+                            }
+
+                            var $sn_major {
+                              value = $ed_clean|get:"major":null|first_notnull:""|to_text|trim
+                            }
+
+                            var $sn_major_first {
+                              value = $sn_major|to_lower|split:" "|first|first_notnull:""|to_text|trim
+                            }
+
+                            var $sn_deg_lower {
+                              value = $sn_degree|to_lower
+                            }
+
+                            conditional {
+                              if ($sn_degree != "" && $sn_major_first != "" && ($sn_deg_lower|contains:" in ")) {
+                                var $sn_head {
+                                  value = $sn_deg_lower|split:" in "|first|first_notnull:""
+                                }
+
+                                var $sn_head_len {
+                                  value = $sn_head|strlen
+                                }
+
+                                var $sn_tail {
+                                  value = $sn_deg_lower|substr:$sn_head_len
+                                }
+
+                                var $sn_new_degree {
+                                  value = $sn_degree|substr:0:$sn_head_len|trim
+                                }
+
+                                conditional {
+                                  if (($sn_tail|contains:$sn_major_first) && $sn_new_degree != "") {
+                                    var.update $ed_clean {
+                                      value = $ed_clean|set:"degree":$sn_new_degree
+                                    }
+                                  }
+                                }
+                              }
                             }
                           }
                         }
