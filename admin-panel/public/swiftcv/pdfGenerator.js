@@ -1771,55 +1771,26 @@ class PDFGenerator {
     const degreeRaw = edu.degree || edu.degree_name || "";
     // Degree can be hidden per profile; the university then leads the entry
     const degree = degreeRaw || institution;
-
-    // The date sits right-aligned on the first line; degree (+ major) must never run into it
-    let yw = 0;
-    if (year) {
-      doc.setFont(this._activeFont, "normal");
-      doc.setFontSize(9.5);
-      yw = doc.getTextWidth(year);
-    }
-    const avail = cw - (year ? yw + 4 : 0);
-
-    doc.setFont(this._activeFont, "bold");
-    doc.setFontSize(10);
-    const degreeLines = doc.splitTextToSize(degree, avail);
-    const degreeW = doc.getTextWidth(degreeLines[degreeLines.length - 1]);
-
-    const majorTxt = edu.major ? "  ·  " + edu.major : "";
-    doc.setFont(this._activeFont, "normal");
-    doc.setFontSize(9.5);
-    const majorW = majorTxt ? doc.getTextWidth(majorTxt) : 0;
-    // Major stays on the degree's last line when it fits there, otherwise it gets its own line(s)
-    const majorInline = !!majorTxt && degreeW + majorW <= (degreeLines.length === 1 ? avail : cw);
-
-    if (year) {
-      doc.setTextColor(...this.C.gray);
-      doc.text(year, m + cw - yw, this.currentY);
-    }
-
     doc.setFont(this._activeFont, "bold");
     doc.setFontSize(10);
     doc.setTextColor(...this.C.body);
-    degreeLines.forEach((line, i) => {
-      if (i > 0) { this.currentY += this.LH.base; this._checkPageBreak(doc, 6); }
-      doc.text(line, m, this.currentY);
-    });
+    doc.text(degree, m, this.currentY);
+    let dx = m + doc.getTextWidth(degree);
 
-    if (majorTxt) {
+    if (edu.major) {
+      const majorTxt = "  ·  " + edu.major;
       doc.setFont(this._activeFont, "normal");
       doc.setFontSize(9.5);
       doc.setTextColor(...this.C.bodyMuted);
-      if (majorInline) {
-        doc.text(majorTxt, m + degreeW, this.currentY);
-      } else {
-        const majorLines = doc.splitTextToSize(edu.major, cw);
-        majorLines.forEach((line) => {
-          this.currentY += this.LH.sm;
-          this._checkPageBreak(doc, 6);
-          doc.text(line, m, this.currentY);
-        });
-      }
+      doc.text(majorTxt, dx, this.currentY);
+    }
+
+    if (year) {
+      doc.setFont(this._activeFont, "normal");
+      doc.setFontSize(9.5);
+      doc.setTextColor(...this.C.gray);
+      const yw = doc.getTextWidth(year);
+      doc.text(year, m + this.contentWidth - yw, this.currentY);
     }
     this.currentY += this.LH.base + 0.5;
 
