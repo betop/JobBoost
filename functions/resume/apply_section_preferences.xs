@@ -858,6 +858,11 @@ function "resume/apply_section_preferences" {
               value = []
             }
 
+            // Running index so each row can be claimed by at most one AI entry
+            var $edu_row_counter {
+              value = 0
+            }
+
             conditional {
               if ($input.education_records != null && ($input.education_records|is_array)) {
                 foreach ($input.education_records) {
@@ -884,10 +889,63 @@ function "resume/apply_section_preferences" {
                           value = $er|get:"field_of_study":null|first_notnull:""|to_text|trim
                         }
 
+                        // Degree level of the row (doctorate / master / bachelor / associate / none)
+                        var $er_deg_lower {
+                          value = $er_degree_title|to_lower
+                        }
+
+                        var $er_level {
+                          value = "none"
+                        }
+
+                        conditional {
+                          if (($er_deg_lower|contains:"doctor") || ($er_deg_lower|contains:"phd") || ($er_deg_lower|contains:"ph.d")) {
+                            var.update $er_level {
+                              value = "doctorate"
+                            }
+                          }
+
+                          elseif (($er_deg_lower|contains:"master") || ($er_deg_lower|contains:"mba") || ($er_deg_lower|contains:"m.s") || ($er_deg_lower|contains:"msc") || ($er_deg_lower|starts_with:"ms ") || $er_deg_lower == "ms") {
+                            var.update $er_level {
+                              value = "master"
+                            }
+                          }
+
+                          elseif (($er_deg_lower|contains:"bachelor") || ($er_deg_lower|contains:"b.s") || ($er_deg_lower|contains:"bsc") || ($er_deg_lower|contains:"b.a") || ($er_deg_lower|starts_with:"bs ") || ($er_deg_lower|starts_with:"ba ") || $er_deg_lower == "bs" || $er_deg_lower == "ba") {
+                            var.update $er_level {
+                              value = "bachelor"
+                            }
+                          }
+
+                          elseif ($er_deg_lower|contains:"associate") {
+                            var.update $er_level {
+                              value = "associate"
+                            }
+                          }
+                        }
+
+                        // Graduation year of the row (first 4 chars of end_date)
+                        var $er_year {
+                          value = $er_end|substr:0:4
+                        }
+
+                        // First word of the row's field of study, lowercase
+                        var $er_field_lower {
+                          value = $er_field|to_lower
+                        }
+
+                        var $er_field_first {
+                          value = $er_field_lower|split:" "|first|first_notnull:""|to_text|trim
+                        }
+
                         conditional {
                           if ($er_name != "") {
                             array.push $edu_rows {
-                              value = {name: $er_name, location: $er_location, end_date: $er_end, degree_title: $er_degree_title, field_of_study: $er_field}
+                              value = {idx: $edu_row_counter, name: $er_name, location: $er_location, end_date: $er_end, degree_title: $er_degree_title, field_of_study: $er_field, level: $er_level, year: $er_year, field_lower: $er_field_lower, field_first: $er_field_first}
+                            }
+
+                            var.update $edu_row_counter {
+                              value = $edu_row_counter + 1
                             }
                           }
                         }
@@ -918,10 +976,25 @@ function "resume/apply_section_preferences" {
                   value = []
                 }
 
+                // Education-table row indexes already claimed by an earlier AI entry
+                var $used_edu_idx {
+                  value = []
+                }
+
+                // Dedupe keys of education entries already kept
+                var $seen_edu_keys {
+                  value = []
+                }
+
                 foreach ($src_edu) {
                   each as $ed {
                     var $ed_clean {
                       value = $ed
+                    }
+
+                    // "inst|degree|major" key for exact-duplicate removal (empty = never deduped)
+                    var $ed_dedupe_key {
+                      value = ""
                     }
 
                     conditional {
@@ -943,6 +1016,61 @@ function "resume/apply_section_preferences" {
                           value = null
                         }
 
+                        // AI-side signals used to score same-institution rows
+                        var $ai_deg_lower {
+                          value = $ed|get:"degree":null|first_notnull:""|to_text|trim|to_lower
+                        }
+
+                        var $ai_level {
+                          value = "none"
+                        }
+
+                        conditional {
+                          if (($ai_deg_lower|contains:"doctor") || ($ai_deg_lower|contains:"phd") || ($ai_deg_lower|contains:"ph.d")) {
+                            var.update $ai_level {
+                              value = "doctorate"
+                            }
+                          }
+
+                          elseif (($ai_deg_lower|contains:"master") || ($ai_deg_lower|contains:"mba") || ($ai_deg_lower|contains:"m.s") || ($ai_deg_lower|contains:"msc") || ($ai_deg_lower|starts_with:"ms ") || $ai_deg_lower == "ms") {
+                            var.update $ai_level {
+                              value = "master"
+                            }
+                          }
+
+                          elseif (($ai_deg_lower|contains:"bachelor") || ($ai_deg_lower|contains:"b.s") || ($ai_deg_lower|contains:"bsc") || ($ai_deg_lower|contains:"b.a") || ($ai_deg_lower|starts_with:"bs ") || ($ai_deg_lower|starts_with:"ba ") || $ai_deg_lower == "bs" || $ai_deg_lower == "ba") {
+                            var.update $ai_level {
+                              value = "bachelor"
+                            }
+                          }
+
+                          elseif ($ai_deg_lower|contains:"associate") {
+                            var.update $ai_level {
+                              value = "associate"
+                            }
+                          }
+                        }
+
+                        var $ai_end_text {
+                          value = $ed|get:"end":null|first_notnull:""
+                        }
+
+                        var $ai_date_alt {
+                          value = $ed|get:"date":null|first_notnull:$ai_end_text
+                        }
+
+                        var $ai_year_text {
+                          value = $ed|get:"year":null|first_notnull:$ai_date_alt|to_text|trim
+                        }
+
+                        var $ai_major_lower {
+                          value = $ed|get:"major":null|first_notnull:""|to_text|trim|to_lower
+                        }
+
+                        var $best_score {
+                          value = -1
+                        }
+
                         conditional {
                           if ($ed_inst != "") {
                             foreach ($edu_rows) {
@@ -959,24 +1087,109 @@ function "resume/apply_section_preferences" {
                                   value = $row_name == $ed_inst || ($row_name|contains:$ed_inst) || ($ed_inst|contains:$row_name)
                                 }
 
+                                var $row_idx {
+                                  value = $row|get:"idx":-1
+                                }
+
+                                var $row_used {
+                                  value = $row_idx|in:$used_edu_idx
+                                }
+
                                 conditional {
-                                  if ($is_same) {
+                                  if ($is_same && !$row_used) {
+                                    var $row_score {
+                                      value = 0
+                                    }
+
+                                    var $row_level {
+                                      value = $row|get:"level":"none"
+                                    }
+
+                                    // +4 same degree level
                                     conditional {
-                                      if ($ed_match == null) {
+                                      if ($ai_level != "none" && $row_level != "none" && $ai_level == $row_level) {
+                                        var.update $row_score {
+                                          value = $row_score + 4
+                                        }
+                                      }
+                                    }
+
+                                    var $row_year {
+                                      value = $row|get:"year":""
+                                    }
+
+                                    // +2 graduation year found in the AI year text
+                                    conditional {
+                                      if (($row_year|strlen) == 4 && $ai_year_text != "" && ($ai_year_text|contains:$row_year)) {
+                                        var.update $row_score {
+                                          value = $row_score + 2
+                                        }
+                                      }
+                                    }
+
+                                    var $row_field_first {
+                                      value = $row|get:"field_first":""
+                                    }
+
+                                    var $row_field_lower {
+                                      value = $row|get:"field_lower":""
+                                    }
+
+                                    // +1 major overlaps the row's field of study
+                                    conditional {
+                                      if ($ai_major_lower != "" && $row_field_first != "" && (($ai_major_lower|contains:$row_field_first) || ($row_field_lower|contains:$ai_major_lower))) {
+                                        var.update $row_score {
+                                          value = $row_score + 1
+                                        }
+                                      }
+                                    }
+
+                                    // Strictly greater keeps the earliest row on a tie
+                                    conditional {
+                                      if ($row_score > $best_score) {
+                                        var.update $best_score {
+                                          value = $row_score
+                                        }
+
                                         var.update $ed_match {
                                           value = $row
                                         }
                                       }
                                     }
+                                  }
+                                }
 
-                                    conditional {
-                                      if ($ed_loc_match == null && $row_location != "") {
-                                        var.update $ed_loc_match {
-                                          value = $row
-                                        }
-                                      }
+                                conditional {
+                                  if ($is_same && $ed_loc_match == null && $row_location != "") {
+                                    var.update $ed_loc_match {
+                                      value = $row
                                     }
                                   }
+                                }
+                              }
+                            }
+                          }
+                        }
+
+                        // Claim the chosen row; prefer its location when it has one
+                        conditional {
+                          if ($ed_match != null) {
+                            var $chosen_idx {
+                              value = $ed_match|get:"idx":-1
+                            }
+
+                            array.push $used_edu_idx {
+                              value = $chosen_idx
+                            }
+
+                            var $chosen_location {
+                              value = $ed_match|get:"location":""
+                            }
+
+                            conditional {
+                              if ($chosen_location != "") {
+                                var.update $ed_loc_match {
+                                  value = $ed_match
                                 }
                               }
                             }
@@ -1102,6 +1315,23 @@ function "resume/apply_section_preferences" {
                           }
                         }
 
+                        // Build the dedupe key from the post-overwrite degree/major, before preference unsets
+                        conditional {
+                          if ($ed_inst != "") {
+                            var $dk_degree {
+                              value = $ed_clean|get:"degree":null|first_notnull:""|to_text|trim|to_lower
+                            }
+
+                            var $dk_major {
+                              value = $ed_clean|get:"major":null|first_notnull:""|to_text|trim|to_lower
+                            }
+
+                            var.update $ed_dedupe_key {
+                              value = $ed_inst ~ "|" ~ $dk_degree ~ "|" ~ $dk_major
+                            }
+                          }
+                        }
+
                         conditional {
                           if ($prefs.edu_university_name == false) {
                             var.update $ed_clean {
@@ -1207,8 +1437,33 @@ function "resume/apply_section_preferences" {
                       }
                     }
 
-                    array.push $clean_edu {
-                      value = $ed_clean
+                    // Skip an exact duplicate (same institution, degree and major) of an entry already kept
+                    var $ed_is_dup {
+                      value = false
+                    }
+
+                    conditional {
+                      if ($ed_dedupe_key != "") {
+                        var.update $ed_is_dup {
+                          value = $ed_dedupe_key|in:$seen_edu_keys
+                        }
+                      }
+                    }
+
+                    conditional {
+                      if (!$ed_is_dup) {
+                        array.push $clean_edu {
+                          value = $ed_clean
+                        }
+
+                        conditional {
+                          if ($ed_dedupe_key != "") {
+                            array.push $seen_edu_keys {
+                              value = $ed_dedupe_key
+                            }
+                          }
+                        }
+                      }
                     }
                   }
                 }
