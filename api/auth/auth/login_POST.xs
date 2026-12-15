@@ -36,6 +36,21 @@ query "auth/login" verb=POST {
       error = "Invalid email or password"
     }
 
+    // Checked after the password so a deactivated account does not reveal that it exists
+    // Null or missing is_active counts as active (older rows may not have it set)
+    var $user_is_active {
+      value = $user|get:"is_active":null
+    }
+
+    var $is_deactivated {
+      value = ($user_is_active|is_bool) && $user_is_active == false
+    }
+
+    precondition (!$is_deactivated) {
+      error_type = "accessdenied"
+      error = "ACCOUNT_DEACTIVATED: Your account has been deactivated. Contact your administrator."
+    }
+
     // Self-registered accounts must confirm their email first. Only an explicit false blocks;
     // null (existing and admin-created users) counts as verified. Checked after the password so it
     // does not reveal whether an account exists. The UI matches the EMAIL_NOT_VERIFIED prefix.

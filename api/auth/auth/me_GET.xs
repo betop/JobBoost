@@ -12,9 +12,24 @@ query "auth/me" verb=GET {
       field_value = $auth.id
     } as $user
   
+    // 401 (not 404) so the admin panel signs the session out
     precondition ($user != null && $user.deleted != true) {
-      error_type = "notfound"
+      error_type = "unauthorized"
       error = "User not found"
+    }
+
+    // Deactivated users lose open sessions; null or missing is_active counts as active
+    var $user_is_active {
+      value = $user|get:"is_active":null
+    }
+
+    var $is_deactivated {
+      value = ($user_is_active|is_bool) && $user_is_active == false
+    }
+
+    precondition (!$is_deactivated) {
+      error_type = "unauthorized"
+      error = "Account deactivated"
     }
   }
 

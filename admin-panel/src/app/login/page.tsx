@@ -79,7 +79,8 @@ function LoginForm() {
         setUnverifiedEmail(data.email);
         setErrorMessage(message.replace(/^EMAIL_NOT_VERIFIED:\s*/, ""));
       } else {
-        setErrorMessage(message);
+        // Deactivated accounts: show the message without its machine-readable prefix
+        setErrorMessage(String(message).replace(/^ACCOUNT_DEACTIVATED:\s*/, ""));
       }
     } finally {
       setLoading(false);
