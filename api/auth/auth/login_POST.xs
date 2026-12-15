@@ -35,6 +35,21 @@ query "auth/login" verb=POST {
       error_type = "accessdenied"
       error = "Invalid email or password"
     }
+
+    // Checked after the password so a deactivated account does not reveal that it exists
+    // Null or missing is_active counts as active (older rows may not have it set)
+    var $user_is_active {
+      value = $user|get:"is_active":null
+    }
+
+    var $is_deactivated {
+      value = ($user_is_active|is_bool) && $user_is_active == false
+    }
+
+    precondition (!$is_deactivated) {
+      error_type = "accessdenied"
+      error = "ACCOUNT_DEACTIVATED: Your account has been deactivated. Contact your administrator."
+    }
   
     security.create_auth_token {
       table = "users"

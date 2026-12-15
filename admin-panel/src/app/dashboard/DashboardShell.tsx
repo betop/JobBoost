@@ -91,6 +91,28 @@ export default function DashboardShell({
     }
   }, [authStatus, logout, router, pathname]);
 
+  // Re-validate the session with the backend on load and whenever the tab regains focus (at most once
+  // a minute). A deactivated or deleted account gets a 401 from /auth/me and the api interceptor signs
+  // it out, so deactivation also ends sessions that are already open.
+  useEffect(() => {
+    if (authStatus !== "authenticated") return;
+    let lastCheck = 0;
+    const revalidate = () => {
+      const now = Date.now();
+      if (now - lastCheck < 60_000) return;
+      lastCheck = now;
+      authService.getMe().catch(() => {});
+    };
+    revalidate();
+    const onVisible = () => { if (document.visibilityState === "visible") revalidate(); };
+    window.addEventListener("focus", revalidate);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", revalidate);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [authStatus]);
+
   // Redirect non-super_admin users away from restricted routes
   useEffect(() => {
     if (authStatus === "authenticated" && admin && admin.type !== "super_admin") {

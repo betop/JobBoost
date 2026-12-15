@@ -11,8 +11,14 @@ query "users/{id}" verb=PUT {
     text type?
     uuid[] profile_ids?
     uuid[] assigned_bidder_ids?
-    bool is_active?
-    bool is_approved?
+    json is_active? {
+      description = "true/false; omit to keep unchanged"
+    }
+
+    json is_approved? {
+      description = "true/false; omit to keep unchanged"
+    }
+
     text assigned_ip?
     decimal usage_rate? {
       description = "Personal price rate multiplier for this admin (1-10); super_admin only"
@@ -122,17 +128,26 @@ query "users/{id}" verb=PUT {
       }
     }
   
-    // Only touch is_active when the caller sent it (e.g. approving a user sends only is_approved)
+    // Only touch is_active when the caller sent a real boolean (e.g. approving a user sends only is_approved)
+    // is_bool is used because false compares equal to null in Xano, so "!= null" would skip a deactivation
+    var $is_active_sent {
+      value = $input.is_active|is_bool
+    }
+
     conditional {
-      if ($input.is_active != null) {
+      if ($is_active_sent) {
         var.update $payload.is_active {
           value = $input.is_active
         }
       }
     }
   
+    var $is_approved_sent {
+      value = $input.is_approved|is_bool
+    }
+
     conditional {
-      if ($input.is_approved != null) {
+      if ($is_approved_sent) {
         var.update $payload.is_approved {
           value = $input.is_approved
         }

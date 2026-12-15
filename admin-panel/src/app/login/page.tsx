@@ -56,7 +56,8 @@ function LoginForm() {
         error?.response?.data?.error ||
         error?.message ||
         "Login failed";
-      setErrorMessage(message);
+      // Deactivated accounts: show the message without its machine-readable prefix
+      setErrorMessage(String(message).replace(/^ACCOUNT_DEACTIVATED:\s*/, ""));
     } finally {
       setLoading(false);
     }
