@@ -38,12 +38,17 @@ query "auth/login" verb=POST {
 
     // Checked after the password so a deactivated account does not reveal that it exists
     // Null or missing is_active counts as active (older rows may not have it set)
+    // super_admin users are never treated as deactivated (they cannot be deactivated)
     var $user_is_active {
       value = $user|get:"is_active":null
     }
 
+    var $user_type {
+      value = $user|get:"type":""
+    }
+
     var $is_deactivated {
-      value = ($user_is_active|is_bool) && $user_is_active == false
+      value = $user_type != "super_admin" && ($user_is_active|is_bool) && $user_is_active == false
     }
 
     precondition (!$is_deactivated) {
